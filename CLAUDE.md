@@ -6,12 +6,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is a Lean 4 formalization project for deny-guarantee reasoning, based on the 2009 paper "Deny-Guarantee Reasoning" by Dodds, Feng, Parkinson, and Vafeiadis. The project formalizes a compositional proof method for reasoning about dynamically scoped concurrency (fork/join operations) that extends traditional rely-guarantee reasoning.
 
-The paper is located online in the following places: 
-* https://mikedodds.github.io/files/publications/2009-03-22-deny-guarantee-reasoning.pdf
-* https://doi.org/10.1007/978-3-642-00590-9_26
+The paper is available locally and online:
+* **Local PDF**: `docs/deny-guarantee-reasoning.pdf`
+* **Local text**: `docs/deny-guarantee-reasoning.txt`
+* Online: https://mikedodds.github.io/files/publications/2009-03-22-deny-guarantee-reasoning.pdf
+* Online: https://doi.org/10.1007/978-3-642-00590-9_26
 
-The associated technical report is located here: 
-* https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-736.pdf
+The associated technical report is available locally and online:
+* **Local PDF**: `docs/deny-guarantee-tech-report.pdf`
+* **Local text**: `docs/deny-guarantee-tech-report.txt`
+* Online: https://www.cl.cam.ac.uk/techreports/UCAM-CL-TR-736.pdf
 
 ## Build Commands
 
@@ -29,6 +33,7 @@ The project follows standard Lean 4 conventions:
 - **DenyguaranteeV3.lean** - Root module that imports all library components
 - **DenyguaranteeV3/** - Library directory containing implementation modules
   - **Basic.lean** - Basic definitions and utilities
+- **docs/** - Reference materials including local copies of papers (PDF and text formats)
 - **notes/** - Planning and development notes following naming convention `<topic>_<timestamp>.md`
 
 ## Architecture
