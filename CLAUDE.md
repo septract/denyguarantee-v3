@@ -16,6 +16,7 @@ The associated technical report is located here:
 ## Build Commands
 
 - `lake build` - Build the entire project
+- `lake build <target file>` - Build a specific file (e.g., `lake build DenyguaranteeV3/Basic.lean`)
 - `lake exe denyguarantee-v3` - Build and run the main executable
 - `lake clean` - Remove build outputs
 - `lake update` - Update dependencies
@@ -25,8 +26,14 @@ The associated technical report is located here:
 The project follows standard Lean 4 conventions:
 
 - **Main.lean** - Entry point for the executable that imports the main library
-- **DenyguaranteeV2.lean** - Root module that imports all library components
+- **DenyguaranteeV3.lean** - Root module that imports all library components
+- **DenyguaranteeV3/** - Library directory containing implementation modules
+  - **Basic.lean** - Basic definitions and utilities
 - **notes/** - Planning and development notes following naming convention `<topic>_<timestamp>.md`
+
+## Architecture
+
+The module hierarchy follows a standard pattern where `DenyguaranteeV3.lean` serves as the root import that brings together all library components. Individual modules in `DenyguaranteeV3/` contain the actual formalization work, with `Basic.lean` providing foundational definitions.
 
 ## Development Context
 
@@ -44,3 +51,20 @@ Uses Lean 4.21.0 as specified in lean-toolchain.
 
 ## Development Best Practices
 
+When making changes to Lean proof files:
+
+1. Make edits using `sorry` for partial proofs
+2. Run `lake build <target file>` after each edit to check it builds
+3. Fix any errors before proceeding to the next edit
+4. Only make multiple changes at once when propagating definition changes
+
+Before committing, ensure:
+- `lake build` succeeds for the whole project
+- All files are included in the top-level module
+- All build files are updated to include new files
+
+## Commit Guidelines
+
+- Theorem definitions and proofs should be in separate commits
+- First commit theorem definitions with `sorry` bodies
+- Then commit proofs without editing theorem definitions
