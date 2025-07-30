@@ -44,6 +44,8 @@ The module hierarchy follows a standard pattern where `DenyguaranteeV3.lean` ser
 
 The goal is to formalize the complete deny-guarantee logic including the encoding of rely-guarantee reasoning and soundness theorems, following the mathematical development in the paper.
 
+**Implementation Plan**: A detailed formalization plan is available in `notes/formalization_plan_2025-07-30.md`. This plan breaks down the work into 9 stages, each with specific tasks, success criteria, and dependencies.
+
 ## Documentation Conventions
 
 - **Planning notes** should be placed in `notes/` directory with naming pattern `<topic>_<timestamp>.md`
@@ -62,6 +64,18 @@ When making changes to Lean proof files:
 2. Run `lake build <target file>` after each edit to check it builds
 3. Fix any errors before proceeding to the next edit
 4. Only make multiple changes at once when propagating definition changes
+
+**Critical**: At each implementation step, cross-reference the formalization against the original papers to ensure mathematical accuracy:
+- Check definitions match the paper's notation and semantics exactly
+- Verify that proof rules correspond to those presented in the paper
+- Ensure operational semantics captures the intended behavior
+- Validate that theorems state the correct properties as claimed in the paper
+
+**Documentation**: Include comments in the Lean code that map back to the original paper structure:
+- Reference section numbers and page numbers where definitions appear
+- Quote key mathematical notation from the paper when introducing definitions
+- Note correspondences between Lean types/functions and paper concepts
+- Cross-reference theorem names with paper theorem numbers where applicable
 
 Before committing, ensure:
 - `lake build` succeeds for the whole project
