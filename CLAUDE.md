@@ -46,6 +46,8 @@ The goal is to formalize the complete deny-guarantee logic including the encodin
 
 **Implementation Plan**: A detailed formalization plan is available in `notes/formalization_plan_2025-07-30.md`. This plan breaks down the work into 9 stages, each with specific tasks, success criteria, and dependencies.
 
+**Progress Tracking**: See `TODO.md` for a high-level overview of completion status across all 9 stages of the formalization.
+
 ## Documentation Conventions
 
 - **Planning notes** should be placed in `notes/` directory with naming pattern `<topic>_<timestamp>.md`
