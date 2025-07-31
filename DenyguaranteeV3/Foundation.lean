@@ -1,3 +1,5 @@
+import Lean.Data.RBMap
+
 /-
 # Mathematical Foundations for Deny-Guarantee Reasoning
 
@@ -25,10 +27,10 @@ abbrev Vars : Type := String
 abbrev Vals : Type := Int
 
 /-- Program states map variables to values - corresponds to "States = Vars → Vals" 
-    Note: We use total functions for simplicity. The paper doesn't specify whether
-    states are partial or total functions. This choice means all variables have
-    a value (implicitly 0 for uninitialized variables). -/
-abbrev States : Type := Vars → Vals
+    Note: We use RBMap for simplicity and to ensure unique keys. Undefined variables 
+    implicitly have value 0. This finite representation makes operations like 
+    single_var_diff decidable and easy to implement. -/
+abbrev States : Type := Lean.RBMap String Int compare
 
 /-- Thread identifiers - corresponds to "ThreadIDs = ℕ" in the paper -/
 abbrev ThreadIDs : Type := Nat
@@ -36,9 +38,13 @@ abbrev ThreadIDs : Type := Nat
 -- State update notation
 -- Paper notation: σ[x ↦ n] for state update
 
+/-- Get the value of a variable in a state (returns 0 if undefined) -/
+def States.get (σ : States) (x : Vars) : Vals :=
+  σ.find? x |>.getD 0
+
 /-- Update a state at a given variable -/
 def States.update (σ : States) (x : Vars) (n : Vals) : States :=
-  fun y => if y = x then n else σ y
+  σ.insert x n
 
 -- Notation for state update
 notation:100 σ "[" x " ↦ " n "]" => States.update σ x n
@@ -64,9 +70,19 @@ abbrev Actions : Type := Action
 -- Helper function to create an action from state transition
 /-- Check if two states differ by exactly one variable -/
 def States.single_var_diff (σ σ' : States) : Option (Vars × Vals × Vals) :=
-  -- This is a simplified version - in a full implementation we'd need to check
-  -- that exactly one variable differs
-  sorry
+  -- Get all variables from both states
+  let vars1 := σ.toList.map (·.1)
+  let vars2 := σ'.toList.map (·.1)  
+  let all_vars := (vars1 ++ vars2).eraseDups
+  -- Find variables that differ between the two states
+  let diffs := all_vars.filterMap fun x =>
+    let val1 := σ.get x
+    let val2 := σ'.get x  
+    if val1 ≠ val2 then some (x, val1, val2) else none
+  -- Return result only if exactly one variable differs
+  match diffs with
+  | [single_diff] => some single_diff
+  | _ => none
 
 -- Basic instances for decidability and representation
 instance : Inhabited Action where
@@ -86,7 +102,7 @@ def Action.to_state_pair (a : Action) (σ : States) : States × States :=
 
 /-- Check if an action applies to a state transition -/
 def Action.matches (a : Action) (σ σ' : States) : Prop :=
-  σ a.var = a.old_val ∧ σ' = σ[a.var ↦ a.new_val]
+  σ.get a.var = a.old_val ∧ σ' = σ[a.var ↦ a.new_val]
 
 -- Expression and Command Syntax
 -- Paper: Figure 4 "The Language" (tech report, page 6)
@@ -126,10 +142,10 @@ inductive Stmt where
 -- Evaluation functions
 -- Paper: Standard operational semantics for expressions and boolean expressions
 
-/-- Expression evaluation (total since states are total functions) -/  
+/-- Expression evaluation -/  
 def eval_expr (e : Expr) (σ : States) : Option Int :=
   match e with
-  | .var x => some (σ x)
+  | .var x => some (σ.get x)
   | .nat n => some n
   | .add e₁ e₂ => do
     let v₁ ← eval_expr e₁ σ

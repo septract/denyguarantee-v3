@@ -84,6 +84,12 @@ Before committing, ensure:
 - All files are included in the top-level module
 - All build files are updated to include new files
 
+## Stage Progression
+
+- **Critical**: Do not advance from one formalization stage to the next until all proofs in the current stage are complete (no `sorry` statements remaining)
+- While theorem definitions and proofs should be in separate commits, both must be completed before moving to the next stage
+- This ensures each stage provides a solid foundation for subsequent development
+
 ## Commit Guidelines
 
 - Theorem definitions and proofs should be in separate commits

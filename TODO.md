@@ -125,7 +125,7 @@
 ### Technical Milestones
 - [x] Stage 1 complete and building successfully
 - [ ] Key theorems proven: local soundness, global soundness, RG completeness  
-- [ ] Zero `sorry` statements in final version (currently 1 acceptable sorry)
+- [x] Zero `sorry` statements in Stage 1 (complete implementation)
 - [ ] At least 5 non-trivial examples completely verified
 - [ ] Performance: all proofs check within reasonable time bounds
 
