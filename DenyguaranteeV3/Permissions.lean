@@ -1,6 +1,6 @@
 import DenyguaranteeV3.Foundation
-import Batteries.Data.Rat.Basic
-import Batteries.Data.Rat.Lemmas
+import Mathlib.Data.Rat.Defs
+import Mathlib.Data.Rat.Lemmas
 
 /-
 # Permission System for Deny-Guarantee Reasoning
