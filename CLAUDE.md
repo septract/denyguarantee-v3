@@ -67,6 +67,13 @@ When making changes to Lean proof files:
 3. Fix any errors before proceeding to the next edit
 4. Only make multiple changes at once when propagating definition changes
 
+### Stage Completion Verification
+Before advancing to next stage:
+1. Run `lake build` to ensure no compilation errors
+2. Verify zero `sorry` statements in current stage: `grep -r "sorry" DenyguaranteeV3/`
+3. Update `TODO.md` to mark stage as completed
+4. Cross-reference all definitions against paper sections
+
 **Critical**: At each implementation step, cross-reference the formalization against the original papers to ensure mathematical accuracy:
 - Check definitions match the paper's notation and semantics exactly
 - Verify that proof rules correspond to those presented in the paper
