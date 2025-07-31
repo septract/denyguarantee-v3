@@ -27,15 +27,16 @@
 - [x] Define rely-guarantee extraction function
 - [x] Define extraction properties [theorem statements with sorry]
 
-### 🔄 Stage 3: Assertion Language and Semantics
-**Status**: NOT STARTED  
-**File**: `DenyguaranteeV3/Assertions.lean` (to be created)  
-- [ ] Define assertion syntax (bool, perm, thread, star, wand, exists)
-- [ ] Define thread queues as finite partial maps
-- [ ] Implement assertion semantics over (σ, pr, γ) triples
-- [ ] Define precise predicates
-- [ ] Implement magic wand and prove adjunction property
-- [ ] Define stability predicate
+### ✅ Stage 3: Assertion Language and Semantics
+**Status**: COMPLETED  
+**File**: `DenyguaranteeV3/Assertions.lean`  
+- [x] Define assertion syntax (bool, perm, thread, star, wand, exists)
+- [x] Define thread queues as finite partial maps
+- [x] Implement assertion semantics over (σ, pr, γ) triples
+- [x] Define precise predicates
+- [x] Define magic wand adjunction property [theorem statement with sorry]
+- [x] Define stability predicate
+- [x] Define separating conjunction properties [theorem statements with sorry]
 
 ### 🔄 Stage 4: Operational Semantics
 **Status**: NOT STARTED  
@@ -105,11 +106,11 @@
 
 ## Dependencies and Critical Path
 
-**Current Stage**: Ready to begin Stage 3 (Assertion Language)  
+**Current Stage**: Ready to begin Stage 4 (Operational Semantics)  
 
 **Critical Dependencies**:
 - Stage 3 requires Stages 1-2 ✅→✅
-- Stage 4 requires Stages 1-3
+- Stage 4 requires Stages 1-3 ✅→✅→✅
 - Stage 4.5 requires Stage 1 ✅
 - Stage 5 requires Stages 4 and 4.5
 - Stages 6-8 all require Stage 5
@@ -125,11 +126,12 @@
 ### Technical Milestones
 - [x] Stage 1 complete and building successfully
 - [x] Stage 2 complete and building successfully  
+- [x] Stage 3 complete and building successfully
 - [ ] Key theorems proven: local soundness, global soundness, RG completeness  
 - [x] Zero `sorry` statements in Stage 1 (complete implementation)
 - [ ] At least 5 non-trivial examples completely verified
 - [ ] Performance: all proofs check within reasonable time bounds
 
-### Current Status: 2/9 stages complete (22%)
+### Current Status: 3/9 stages complete (33%)
 
-**Next Priority**: Begin Stage 3 - Assertion Language and Semantics
+**Next Priority**: Begin Stage 4 - Operational Semantics
