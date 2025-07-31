@@ -1,6 +1,7 @@
 import DenyguaranteeV3.Foundation
 import Mathlib.Data.Rat.Defs
 import Mathlib.Data.Rat.Lemmas
+import Mathlib.Tactic.Linarith
 
 /-
 # Permission System for Deny-Guarantee Reasoning
@@ -99,7 +100,34 @@ def FractionDG.inv : FractionDG → FractionDG
 -- Paper: Lemma 3.3 "Permission algebra properties" (tech report, page 9)
 
 /-- Commutativity of permission addition -/
-theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := sorry
+theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := by
+  cases x with
+  | empty => 
+    cases y with
+    | empty => rfl
+    | full => rfl  
+    | deny _ => rfl
+    | guar _ => rfl
+  | full =>
+    cases y with  
+    | empty => rfl
+    | full => rfl
+    | deny _ => rfl
+    | guar _ => rfl
+  | deny π₁ =>
+    cases y with
+    | empty => rfl
+    | full => rfl
+    | deny π₂ => 
+      simp [FractionDG.add, add_comm π₁ π₂]
+    | guar _ => rfl
+  | guar π₁ =>
+    cases y with
+    | empty => rfl
+    | full => rfl
+    | deny _ => rfl
+    | guar π₂ =>
+      simp [FractionDG.add, add_comm π₁ π₂]
 
 /-- Associativity of permission addition -/
 theorem perm_add_assoc (x y z : FractionDG) : 
@@ -107,14 +135,32 @@ theorem perm_add_assoc (x y z : FractionDG) :
     xy ⊞ z = x ⊞ yz := sorry
 
 /-- Empty is unit element for permission addition -/
-theorem perm_add_empty (x : FractionDG) : x ⊞ FractionDG.empty = some x := sorry
+theorem perm_add_empty (x : FractionDG) : x ⊞ FractionDG.empty = some x := by
+  cases x with
+  | empty => rfl
+  | full => rfl
+  | deny _ => rfl  
+  | guar _ => rfl
 
 /-- Cancellativity property -/
 theorem perm_add_cancel (x y z : FractionDG) : 
   x ⊞ z = y ⊞ z → x = y := sorry
 
 /-- Inverse property -/
-theorem perm_inv_involutive (x : FractionDG) : x.inv.inv = x := sorry
+theorem perm_inv_involutive (x : FractionDG) : x.inv.inv = x := by
+  cases x with
+  | empty => rfl
+  | full => rfl
+  | deny π => 
+    simp only [FractionDG.inv]
+    -- Need to show: deny (1 - (1 - π)) = deny π
+    congr 1
+    linarith
+  | guar π => 
+    simp only [FractionDG.inv]
+    -- Need to show: guar (1 - (1 - π)) = guar π  
+    congr 1
+    linarith
 
 -- Rely-Guarantee Extraction (Using predicates for simplicity)
 -- Paper: "Extract rely-guarantee sets from permissions" (tech report, page 10)
