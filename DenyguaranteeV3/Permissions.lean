@@ -1,5 +1,6 @@
 import DenyguaranteeV3.Foundation
 import Batteries.Data.Rat.Basic
+import Batteries.Data.Rat.Lemmas
 
 /-
 # Permission System for Deny-Guarantee Reasoning
@@ -20,13 +21,21 @@ This corresponds to the permission system presented in:
 -- Fractional Permission Type
 -- Paper: "π ∈ (0,1)" for fractional permissions (tech report, page 8)
 
-/-- Fractional deny-guarantee permissions - corresponds to Figure 2 in the paper -/
+/-- Fractional deny-guarantee permissions - corresponds to Figure 2 in the paper
+    We use a simplified representation to avoid complex proof obligations during construction -/
 inductive FractionDG where
-  | empty : FractionDG                                    -- 0 permission
-  | full : FractionDG                                     -- 1 (full) permission  
-  | deny : (π : Rat) → (h₁ : 0 < π) → (h₂ : π < 1) → FractionDG        -- Deny π permission
-  | guar : (π : Rat) → (h₁ : 0 < π) → (h₂ : π < 1) → FractionDG        -- Guarantee π permission
+  | empty : FractionDG                    -- 0 permission
+  | full : FractionDG                     -- 1 (full) permission  
+  | deny : Rat → FractionDG               -- Deny π permission (0 < π < 1)
+  | guar : Rat → FractionDG               -- Guarantee π permission (0 < π < 1)
   deriving Repr
+
+/-- Well-formedness predicate for FractionDG -/
+def FractionDG.wf : FractionDG → Prop
+  | empty => True
+  | full => True
+  | deny π => 0 < π ∧ π < 1
+  | guar π => 0 < π ∧ π < 1
 
 /-- Check if permission is empty (0) -/
 def FractionDG.isEmpty : FractionDG → Bool
@@ -40,7 +49,7 @@ def FractionDG.isFull : FractionDG → Bool
 
 /-- Check if permission is deny -/
 def FractionDG.isDeny : FractionDG → Bool
-  | deny _ _ _ => true
+  | deny _ => true
   | _ => false
 
 -- Permission Addition Operation
@@ -48,24 +57,23 @@ def FractionDG.isDeny : FractionDG → Bool
 
 /-- Permission addition operation ⊕ - corresponds to Definition 3.1 in the paper -/
 -- Helper function to handle fraction addition
-private def addFractions (π₁ π₂ : Rat) (h₁₁ : 0 < π₁) (h₂₁ : 0 < π₂) (mk : (π : Rat) → (0 < π) → (π < 1) → FractionDG) : Option FractionDG :=
-  let sum := π₁ + π₂
-  if h : sum < 1 then 
-    some (mk sum sorry h)  -- Need to prove 0 < sum
-  else if sum = 1 then 
-    some FractionDG.full
-  else 
-    none
-
 def FractionDG.add : FractionDG → FractionDG → Option FractionDG
   | empty, x => some x
   | x, empty => some x
-  | deny π₁ h₁₁ _, deny π₂ h₂₁ _ => addFractions π₁ π₂ h₁₁ h₂₁ deny
-  | guar π₁ h₁₁ _, guar π₂ h₂₁ _ => addFractions π₁ π₂ h₁₁ h₂₁ guar
+  | deny π₁, deny π₂ => 
+    let sum := π₁ + π₂
+    if sum < 1 then some (deny sum)
+    else if sum = 1 then some full
+    else none
+  | guar π₁, guar π₂ => 
+    let sum := π₁ + π₂
+    if sum < 1 then some (guar sum)
+    else if sum = 1 then some full
+    else none
   | full, _ => none  -- Cannot combine full with anything else
   | _, full => none  -- Cannot combine anything with full
-  | deny _ _ _, guar _ _ _ => none  -- Cannot combine deny with guarantee
-  | guar _ _ _, deny _ _ _ => none  -- Cannot combine guarantee with deny
+  | deny _, guar _ => none  -- Cannot combine deny with guarantee
+  | guar _, deny _ => none  -- Cannot combine guarantee with deny
 
 -- Notation for permission addition
 -- Using ⊞ instead of ⊕ to avoid conflict with Sum type
@@ -84,8 +92,8 @@ def PermDG : Type := Action → FractionDG
 def FractionDG.inv : FractionDG → FractionDG
   | empty => full
   | full => empty
-  | deny π h₁ h₂ => guar (1 - π) sorry sorry  -- Need to prove bounds
-  | guar π h₁ h₂ => deny (1 - π) sorry sorry  -- Need to prove bounds
+  | deny π => guar (1 - π)
+  | guar π => deny (1 - π)
 
 -- Algebraic Properties (Theorem Statements Only)
 -- Paper: Lemma 3.3 "Permission algebra properties" (tech report, page 9)
@@ -113,7 +121,7 @@ theorem perm_inv_involutive (x : FractionDG) : x.inv.inv = x := sorry
 
 /-- Check if a permission allows guarantee actions -/
 def FractionDG.isGuar : FractionDG → Bool
-  | guar _ _ _ => true
+  | guar _ => true
   | _ => false
 
 /-- Extract rely-guarantee sets from permission map - corresponds to Definition 3.4 -/
@@ -147,9 +155,28 @@ instance : DecidableEq FractionDG := fun x y =>
   match x, y with
   | .empty, .empty => isTrue rfl
   | .full, .full => isTrue rfl
-  | .deny π₁ _ _, .deny π₂ _ _ => if h : π₁ = π₂ then isTrue sorry else isFalse sorry
-  | .guar π₁ _ _, .guar π₂ _ _ => if h : π₁ = π₂ then isTrue sorry else isFalse sorry
-  | _, _ => isFalse sorry
+  | .deny π₁, .deny π₂ => 
+    if h : π₁ = π₂ then 
+      isTrue (by rw [h])
+    else 
+      isFalse (by intro eq; cases eq; exact h rfl)
+  | .guar π₁, .guar π₂ => 
+    if h : π₁ = π₂ then 
+      isTrue (by rw [h])
+    else 
+      isFalse (by intro eq; cases eq; exact h rfl)
+  | .empty, .full => isFalse (by intro h; cases h)
+  | .full, .empty => isFalse (by intro h; cases h)
+  | .empty, .deny _ => isFalse (by intro h; cases h)
+  | .deny _, .empty => isFalse (by intro h; cases h)
+  | .empty, .guar _ => isFalse (by intro h; cases h)
+  | .guar _, .empty => isFalse (by intro h; cases h)
+  | .full, .deny _ => isFalse (by intro h; cases h)
+  | .deny _, .full => isFalse (by intro h; cases h)
+  | .full, .guar _ => isFalse (by intro h; cases h)
+  | .guar _, .full => isFalse (by intro h; cases h)
+  | .deny _, .guar _ => isFalse (by intro h; cases h)
+  | .guar _, .deny _ => isFalse (by intro h; cases h)
 
 instance : Inhabited FractionDG := ⟨FractionDG.empty⟩
 
@@ -157,27 +184,29 @@ instance : Inhabited FractionDG := ⟨FractionDG.empty⟩
 def FractionDG.toString : FractionDG → String
   | empty => "0"
   | full => "1"
-  | deny π _ _ => s!"D({π})"
-  | guar π _ _ => s!"G({π})"
+  | deny π => s!"D({π})"
+  | guar π => s!"G({π})"
 
 instance : ToString FractionDG := ⟨FractionDG.toString⟩
 
+-- Well-formedness preservation theorems
+/-- Addition preserves well-formedness -/
+theorem add_preserves_wf (x y : FractionDG) : 
+  x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := sorry
+
+/-- Inverse preserves well-formedness -/  
+theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := sorry
+
 /-- Convert a rational to deny permission if in valid range -/
 def FractionDG.mkDeny (q : Rat) : Option FractionDG :=
-  if h₁ : 0 < q then 
-    if h₂ : q < 1 then 
-      some (deny q h₁ h₂)
-    else 
-      none
+  if 0 < q ∧ q < 1 then 
+    some (deny q)
   else 
     none
 
 /-- Convert a rational to guarantee permission if in valid range -/
 def FractionDG.mkGuar (q : Rat) : Option FractionDG :=
-  if h₁ : 0 < q then 
-    if h₂ : q < 1 then 
-      some (guar q h₁ h₂)
-    else 
-      none
+  if 0 < q ∧ q < 1 then 
+    some (guar q)
   else 
     none
