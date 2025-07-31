@@ -58,6 +58,13 @@ The goal is to formalize the complete deny-guarantee logic including the encodin
 
 Uses Lean 4.21.0 as specified in lean-toolchain.
 
+**CRITICAL**: **NEVER update the Lean toolchain version**. The project must stay on Lean 4.21.0 for stability. Any dependency changes should be compatible with the current Lean version, not force a toolchain update. Always pin external dependencies to specific commits/versions that are known to work with Lean 4.21.0.
+
+### Useful Resources
+- **Loogle**: https://loogle.lean-lang.org - search over Lean and Mathlib definitions and theorems
+- **Mathlib Documentation**: https://leanprover-community.github.io/mathlib4_docs/
+- **Syntax/Macros Guide**: https://leanprover-community.github.io/lean4-metaprogramming-book/main/05_syntax.html - for complex notation
+
 ## Development Best Practices
 
 When making changes to Lean proof files:
@@ -99,6 +106,14 @@ Before committing, ensure:
 
 ## Commit Guidelines
 
-- Theorem definitions and proofs should be in separate commits
+- **Keep commit messages short and technical** - describe changes in neutral language
+- **No emojis in commit messages** under any circumstances  
+- **Don't describe the development process** - focus on what changed, not how it was developed
+- **Theorem definitions and proofs should be in separate commits**
 - First commit theorem definitions with `sorry` bodies
 - Then commit proofs without editing theorem definitions
+
+## PDF Handling
+
+- **Converting PDFs**: Use `pdftotext` command to convert academic papers to text format for analysis
+- **Local storage**: Store both PDF and converted text versions in `docs/` directory

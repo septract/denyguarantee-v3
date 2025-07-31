@@ -2,6 +2,11 @@ name = "denyguarantee-v3"
 version = "0.1.0"
 defaultTargets = ["denyguarantee-v3"]
 
+[[require]]
+name = "batteries"
+git = "https://github.com/leanprover-community/batteries"
+rev = "v4.21.0"
+
 [[lean_lib]]
 name = "DenyguaranteeV3"
 

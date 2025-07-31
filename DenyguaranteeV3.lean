@@ -2,3 +2,4 @@
 -- Import modules here that should be built as part of the library.
 import DenyguaranteeV3.Basic
 import DenyguaranteeV3.Foundation
+import DenyguaranteeV3.Permissions
