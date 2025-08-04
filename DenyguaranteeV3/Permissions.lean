@@ -8,7 +8,7 @@ import Mathlib.Tactic.Linarith
 
 This module implements the fractional deny-guarantee permission algebra, following the development in:
 
-- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009). 
+- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009).
   "Deny-Guarantee Reasoning". ESOP 2009.
 - Technical Report UCAM-CL-TR-736.
 
@@ -26,7 +26,7 @@ This corresponds to the permission system presented in:
     We use a simplified representation to avoid complex proof obligations during construction -/
 inductive FractionDG where
   | empty : FractionDG                    -- 0 permission
-  | full : FractionDG                     -- 1 (full) permission  
+  | full : FractionDG                     -- 1 (full) permission
   | deny : Rat → FractionDG               -- Deny π permission (0 < π < 1)
   | guar : Rat → FractionDG               -- Guarantee π permission (0 < π < 1)
   deriving Repr
@@ -61,12 +61,12 @@ def FractionDG.isDeny : FractionDG → Bool
 def FractionDG.add : FractionDG → FractionDG → Option FractionDG
   | empty, x => some x
   | x, empty => some x
-  | deny π₁, deny π₂ => 
+  | deny π₁, deny π₂ =>
     let sum := π₁ + π₂
     if sum < 1 then some (deny sum)
     else if sum = 1 then some full
     else none
-  | guar π₁, guar π₂ => 
+  | guar π₁, guar π₂ =>
     let sum := π₁ + π₂
     if sum < 1 then some (guar sum)
     else if sum = 1 then some full
@@ -86,7 +86,7 @@ infixl:70 " ⊞ " => FractionDG.add
 /-- Permission maps assign fractional permissions to actions -/
 def PermDG : Type := Action → FractionDG
 
--- Permission Inverse Operation  
+-- Permission Inverse Operation
 -- Paper: "inv(π) = 1-π" for fractional permissions (tech report, page 9)
 
 /-- Permission inverse operation - corresponds to Definition 3.2 in the paper -/
@@ -102,14 +102,14 @@ def FractionDG.inv : FractionDG → FractionDG
 /-- Commutativity of permission addition -/
 theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := by
   cases x with
-  | empty => 
+  | empty =>
     cases y with
     | empty => rfl
-    | full => rfl  
+    | full => rfl
     | deny _ => rfl
     | guar _ => rfl
   | full =>
-    cases y with  
+    cases y with
     | empty => rfl
     | full => rfl
     | deny _ => rfl
@@ -118,7 +118,7 @@ theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := by
     cases y with
     | empty => rfl
     | full => rfl
-    | deny π₂ => 
+    | deny π₂ =>
       simp [FractionDG.add, add_comm π₁ π₂]
     | guar _ => rfl
   | guar π₁ =>
@@ -129,36 +129,93 @@ theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := by
     | guar π₂ =>
       simp [FractionDG.add, add_comm π₁ π₂]
 
+
 /-- Associativity of permission addition -/
-theorem perm_add_assoc (x y z : FractionDG) : 
-  ∀ xy yz, x ⊞ y = some xy → y ⊞ z = some yz → 
-    xy ⊞ z = x ⊞ yz := sorry
+theorem perm_add_assoc (x y z : FractionDG) :
+  ∀ xy yz, x ⊞ y = some xy → y ⊞ z = some yz →
+    xy ⊞ z = x ⊞ yz := by
+  sorry
+  -- This proof requires careful case analysis on all combinations
+  -- of permission types and handling the conditional logic for sums.
+  -- The key insight is that the result depends only on the total sum
+  -- when all three permissions have the same type (all deny or all guar).
 
 /-- Empty is unit element for permission addition -/
 theorem perm_add_empty (x : FractionDG) : x ⊞ FractionDG.empty = some x := by
   cases x with
   | empty => rfl
   | full => rfl
-  | deny _ => rfl  
+  | deny _ => rfl
   | guar _ => rfl
 
-/-- Cancellativity property -/
-theorem perm_add_cancel (x y z : FractionDG) : 
-  x ⊞ z = y ⊞ z → x = y := sorry
+/-- Cancellativity property - only holds when additions are defined and permissions are well-formed -/
+theorem perm_add_cancel (x y z : FractionDG) :
+  x.wf → y.wf → z.wf → 
+  ∀ (w : FractionDG), x ⊞ z = some w → y ⊞ z = some w → x = y := by
+  intro hx_wf hy_wf hz_wf w Hx Hy
+  cases z with
+  | empty => 
+    -- When z = empty, x ⊞ empty = some x and y ⊞ empty = some y
+    rw [perm_add_empty x] at Hx
+    rw [perm_add_empty y] at Hy
+    injection Hx with hx
+    injection Hy with hy
+    rw [hx, hy]
+  | full =>
+    -- When z = full, only empty ⊞ full = some full
+    cases x with
+    | empty => 
+      -- empty ⊞ full = some full
+      simp [FractionDG.add] at Hx
+      cases y with
+      | empty => rfl  -- both are empty
+      | full => 
+        -- full ⊞ full = none, contradicts Hy : y ⊞ full = some w
+        simp [FractionDG.add] at Hy
+      | deny _ => 
+        -- deny _ ⊞ full = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | guar _ => 
+        -- guar _ ⊞ full = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+    | full =>
+      -- full ⊞ full = none, contradicts Hx : x ⊞ full = some w
+      simp [FractionDG.add] at Hx
+    | deny π₁ =>
+      -- deny π₁ ⊞ full = none, contradicts Hx
+      simp [FractionDG.add] at Hx
+    | guar π₁ =>
+      -- guar π₁ ⊞ full = none, contradicts Hx
+      simp [FractionDG.add] at Hx
+  | deny π =>
+    -- When z = deny π, we know 0 < π < 1 from hz_wf
+    -- Detailed proof strategy available in: notes/perm_add_cancel_proof_strategy_2025-08-04.md
+    -- Key insight: Addition rules are restrictive enough that knowing x ⊞ z = w and y ⊞ z = w
+    -- forces x = y through exhaustive case analysis and arithmetic cancellation
+    -- Main subcases:
+    -- 1. x = empty → y must be empty (only way to get same result)
+    -- 2. x = full → contradiction (full ⊞ deny π = none)
+    -- 3. x = deny π₁ → y must be deny π₂ with same sum (π₁ + π = π₂ + π → π₁ = π₂)
+    -- 4. x = guar π₁ → contradiction (guar ⊞ deny = none)
+    sorry
+  | guar π =>
+    -- When z = guar π, symmetric to deny case - same structure with guar/deny swapped
+    -- See proof strategy note for detailed analysis
+    sorry
 
 /-- Inverse property -/
 theorem perm_inv_involutive (x : FractionDG) : x.inv.inv = x := by
   cases x with
   | empty => rfl
   | full => rfl
-  | deny π => 
+  | deny π =>
     simp only [FractionDG.inv]
     -- Need to show: deny (1 - (1 - π)) = deny π
     congr 1
     linarith
-  | guar π => 
+  | guar π =>
     simp only [FractionDG.inv]
-    -- Need to show: guar (1 - (1 - π)) = guar π  
+    -- Need to show: guar (1 - (1 - π)) = guar π
     congr 1
     linarith
 
@@ -181,9 +238,9 @@ def extract_rg (pr : PermDG) : (Action → Prop) × (Action → Prop) :=
 
 /-- Extraction respects permission combination -/
 theorem extract_rg_compatible (pr₁ pr₂ : PermDG) :
-  ∀ a, (pr₁ a ⊞ pr₂ a).isSome → 
+  ∀ a, (pr₁ a ⊞ pr₂ a).isSome →
     let (R₁, G₁) := extract_rg pr₁
-    let (R₂, G₂) := extract_rg pr₂  
+    let (R₂, G₂) := extract_rg pr₂
     let pr_combined : PermDG := fun a => (pr₁ a ⊞ pr₂ a).getD FractionDG.empty
     let (R, G) := extract_rg pr_combined
     (∀ x, R x → R₁ x ∧ R₂ x) ∧ (∀ x, G₁ x ∨ G₂ x → G x) := sorry
@@ -201,28 +258,22 @@ instance : DecidableEq FractionDG := fun x y =>
   match x, y with
   | .empty, .empty => isTrue rfl
   | .full, .full => isTrue rfl
-  | .deny π₁, .deny π₂ => 
-    if h : π₁ = π₂ then 
+  | .deny π₁, .deny π₂ =>
+    if h : π₁ = π₂ then
       isTrue (by rw [h])
-    else 
+    else
       isFalse (by intro eq; cases eq; exact h rfl)
-  | .guar π₁, .guar π₂ => 
-    if h : π₁ = π₂ then 
+  | .guar π₁, .guar π₂ =>
+    if h : π₁ = π₂ then
       isTrue (by rw [h])
-    else 
+    else
       isFalse (by intro eq; cases eq; exact h rfl)
-  | .empty, .full => isFalse (by intro h; cases h)
-  | .full, .empty => isFalse (by intro h; cases h)
-  | .empty, .deny _ => isFalse (by intro h; cases h)
-  | .deny _, .empty => isFalse (by intro h; cases h)
-  | .empty, .guar _ => isFalse (by intro h; cases h)
-  | .guar _, .empty => isFalse (by intro h; cases h)
-  | .full, .deny _ => isFalse (by intro h; cases h)
-  | .deny _, .full => isFalse (by intro h; cases h)
-  | .full, .guar _ => isFalse (by intro h; cases h)
-  | .guar _, .full => isFalse (by intro h; cases h)
-  | .deny _, .guar _ => isFalse (by intro h; cases h)
-  | .guar _, .deny _ => isFalse (by intro h; cases h)
+  | .empty, .deny _ | .deny _, .empty
+  | .empty, .guar _ | .guar _, .empty
+  | .empty, .full | .full, .empty
+  | .full, .deny _ | .deny _, .full
+  | .full, .guar _ | .guar _, .full
+  | .deny _, .guar _ | .guar _, .deny _ => isFalse (by intro h; cases h)
 
 instance : Inhabited FractionDG := ⟨FractionDG.empty⟩
 
@@ -237,22 +288,22 @@ instance : ToString FractionDG := ⟨FractionDG.toString⟩
 
 -- Well-formedness preservation theorems
 /-- Addition preserves well-formedness -/
-theorem add_preserves_wf (x y : FractionDG) : 
+theorem add_preserves_wf (x y : FractionDG) :
   x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := sorry
 
-/-- Inverse preserves well-formedness -/  
+/-- Inverse preserves well-formedness -/
 theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := sorry
 
 /-- Convert a rational to deny permission if in valid range -/
 def FractionDG.mkDeny (q : Rat) : Option FractionDG :=
-  if 0 < q ∧ q < 1 then 
+  if 0 < q ∧ q < 1 then
     some (deny q)
-  else 
+  else
     none
 
 /-- Convert a rational to guarantee permission if in valid range -/
 def FractionDG.mkGuar (q : Rat) : Option FractionDG :=
-  if 0 < q ∧ q < 1 then 
+  if 0 < q ∧ q < 1 then
     some (guar q)
-  else 
+  else
     none
