@@ -19,7 +19,9 @@ The associated technical report is available locally and online:
 
 ## Build Commands
 
-- `lake build` - Build the entire project
+- `lake build` - Build the entire project (including tests)
+- `lake build DenyguaranteeV3` - Build only the main library
+- `lake build Tests` - Build only the test suite
 - `lake build <target file>` - Build a specific file (e.g., `lake build DenyguaranteeV3/Basic.lean`)
 - `lake exe denyguarantee-v3` - Build and run the main executable
 - `lake clean` - Remove build outputs
@@ -32,13 +34,24 @@ The project follows standard Lean 4 conventions:
 - **Main.lean** - Entry point for the executable that imports the main library
 - **DenyguaranteeV3.lean** - Root module that imports all library components
 - **DenyguaranteeV3/** - Library directory containing implementation modules
-  - **Basic.lean** - Basic definitions and utilities
+  - **Foundation.lean** - Foundational definitions and basic types
+  - **Permissions.lean** - Permission algebra formalization
+  - **Assertions.lean** - Assertion language and semantics
+- **Tests.lean** - Root module that imports all test components
+- **Tests/** - Property-based testing using Plausible framework
+  - **PlausibleTests.lean** - Demonstration of Plausible testing
 - **docs/** - Reference materials including local copies of papers (PDF and text formats)
 - **notes/** - Planning and development notes following naming convention `<topic>_<timestamp>.md`
 
 ## Architecture
 
-The module hierarchy follows a standard pattern where `DenyguaranteeV3.lean` serves as the root import that brings together all library components. Individual modules in `DenyguaranteeV3/` contain the actual formalization work, with `Basic.lean` providing foundational definitions.
+The module hierarchy follows a standard pattern where `DenyguaranteeV3.lean` serves as the root import that brings together all library components. Individual modules in `DenyguaranteeV3/` contain the actual formalization work:
+
+- **Foundation.lean** - Basic types, definitions, and foundational structures
+- **Permissions.lean** - Permission algebra with operations and properties
+- **Assertions.lean** - Assertion language, semantics, and logical rules
+
+The `Tests/` directory contains property-based tests using the Plausible framework to validate mathematical properties before formal proof development.
 
 ## Development Context
 
@@ -103,6 +116,64 @@ Before committing, ensure:
 - **Critical**: Do not advance from one formalization stage to the next until all proofs in the current stage are complete (no `sorry` statements remaining)
 - While theorem definitions and proofs should be in separate commits, both must be completed before moving to the next stage
 - This ensures each stage provides a solid foundation for subsequent development
+
+## Property-Based Testing
+
+The project uses the **Plausible** framework for property-based testing to validate mathematical properties before formal proof development.
+
+### Dependencies
+
+- **Plausible**: Property-based testing framework (v4.21.0)
+- **Mathlib4**: Provides mathematical foundations and testing infrastructure
+
+### Testing Structure
+
+- **Root module**: `Tests.lean` imports all test modules
+- **Location**: All tests are located in the `Tests/` directory
+- **Organization**: Test files follow the pattern `<ModuleName>Tests.lean`
+  - `Tests/PlausibleTests.lean` - Demonstration of Plausible framework
+
+### Build Commands for Tests
+
+- `lake build Tests` - Build all test modules
+- `lake build Tests/PlausibleTests.lean` - Build specific test file
+- `lake build` - Build entire project including tests
+
+### Testing Approaches
+
+#### Positive Tests (Properties that should be TRUE)
+```lean
+example : ∀ x y : Nat, x + y = y + x := by
+  plausible
+```
+- Uses `plausible` tactic directly
+- Reports "Unable to find a counter-example" for true properties
+- Completes with `sorry` when no counterexample is found
+
+#### Negative Tests (Properties that should find counterexamples)
+```lean
+/-- error: Found a counter-example! -/
+#guard_msgs in
+example : ∀ x y : Nat, x - y = y - x := by
+  plausible (config := {quiet := true})
+```
+- Uses `#guard_msgs` to expect specific error messages
+- Uses `plausible (config := {quiet := true})` to suppress detailed output
+- Tests pass when counterexamples are found as expected
+
+### Configuration Options
+
+- `numInst`: Number of test instances to generate (default: 100)
+- `maxSize`: Maximum size of generated data
+- `quiet`: Suppress detailed counterexample output
+- `numRetries`: Number of retry attempts
+
+### Integration with Development Workflow
+
+- **Before proving theorems**: Use property tests to validate conjectures
+- **During proof development**: Test edge cases that formal proofs must handle
+- **After completing proofs**: Maintain tests as regression protection
+- **Counterexample discovery**: Identify false conjectures before attempting proofs
 
 ## Commit Guidelines
 
