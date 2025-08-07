@@ -2,6 +2,7 @@ import DenyguaranteeV3.Foundation
 import Mathlib.Data.Rat.Defs
 import Mathlib.Data.Rat.Lemmas
 import Mathlib.Tactic.Linarith
+import Plausible
 
 /-
 # Permission System for Deny-Guarantee Reasoning
@@ -85,6 +86,9 @@ infixl:70 " ⊞ " => FractionDG.add
 
 /-- Permission maps assign fractional permissions to actions -/
 def PermDG : Type := Action → FractionDG
+
+/-- Repr instance for PermDG (simplified representation for testing) -/
+instance : Repr PermDG := ⟨fun _ _ => "⟨PermDG⟩"⟩
 
 -- Permission Inverse Operation
 -- Paper: "inv(π) = 1-π" for fractional permissions (tech report, page 9)
@@ -307,3 +311,64 @@ def FractionDG.mkGuar (q : Rat) : Option FractionDG :=
     some (guar q)
   else
     none
+
+-- Plausible instances for property-based testing
+
+open Plausible
+
+/-!
+## Property-Based Testing Support
+
+This section provides Plausible instances for generating random permissions
+to support property-based testing of the permission algebra theorems.
+-/
+
+/-- Generate a rational number in the range (0, 1) for fractional permissions -/
+def genFractionalRat : Gen Rat := do
+  -- Generate numerator and denominator to create fractions in (0,1)
+  let denom ← Gen.choose Nat 2 10 (by omega)  -- denominator between 2 and 10
+  let numer ← Gen.choose Nat 1 (denom.val - 1) (by omega)  -- numerator < denominator
+  return (numer.val : Rat) / (denom.val : Rat)
+
+/-- Shrinkable instance for FractionDG -/
+instance : Shrinkable FractionDG where
+  shrink f := match f with
+    | FractionDG.empty => []
+    | FractionDG.full => [FractionDG.empty]
+    | FractionDG.deny π => [FractionDG.empty, FractionDG.deny (π / 2)]
+    | FractionDG.guar π => [FractionDG.empty, FractionDG.guar (π / 2)]
+
+/-- Generate well-formed FractionDG permissions -/
+instance : SampleableExt FractionDG := SampleableExt.mkSelfContained do
+  let choice ← Gen.elements [0, 1, 2, 3] (by decide)
+  match choice with
+  | 0 => return FractionDG.empty  -- Empty permission
+  | 1 => return FractionDG.full   -- Full permission  
+  | 2 => do  -- Deny permission with valid fraction
+    let π ← genFractionalRat
+    return FractionDG.deny π
+  | _ => do  -- Guarantee permission with valid fraction
+    let π ← genFractionalRat  
+    return FractionDG.guar π
+
+/-- Generate finite PermDG maps for testing by sampling a few key-value pairs -/
+def genPermDG : Gen PermDG := do
+  -- Generate a few Action-FractionDG pairs to create a finite map representation
+  let numPairs ← Gen.elements [0, 1, 2, 3] (by decide)
+  let mut pairs : List (Action × FractionDG) := []
+  for _ in List.range numPairs do
+    let action ← SampleableExt.interpSample Action  
+    let perm ← SampleableExt.interpSample FractionDG
+    pairs := (action, perm) :: pairs
+  -- Return a function that uses the generated pairs, defaulting to empty for other actions
+  return fun a => 
+    match pairs.find? (fun (action, _) => action = a) with
+    | some (_, perm) => perm
+    | none => FractionDG.empty
+
+/-- Shrinkable instance for PermDG (simplified) -/
+instance : Shrinkable PermDG where
+  shrink _ := [fun _ => FractionDG.empty]  -- Simplest shrink: constant empty function
+
+/-- SampleableExt instance for PermDG using finite map generation -/
+instance : SampleableExt PermDG := SampleableExt.mkSelfContained genPermDG

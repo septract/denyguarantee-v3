@@ -94,6 +94,9 @@ instance : Inhabited Action where
     different := by simp
   }
 
+instance : Repr Action where
+  reprPrec a _ := s!"⟨{a.var}: {a.old_val} → {a.new_val}⟩"
+
 -- Conversion between actions and state pairs
 -- Paper represents actions as pairs (σ, σ') where σ' = σ[x ↦ n']
 
@@ -347,3 +350,14 @@ termination_by gas => gas
 instance : SampleableExt BExpr := SampleableExt.mkSelfContained do
   let gas ← Gen.choose Nat 0 (← Gen.getSize) (by omega)
   genBExprWithGas gas.val
+
+/-- Shrinkable instance for Action -/
+instance : Shrinkable Action where
+  shrink _ := []  -- Actions are atomic, no meaningful shrinking
+
+/-- Generate Action for testing -/
+instance : SampleableExt Action := SampleableExt.mkSelfContained do
+  let var ← SampleableExt.interpSample VarName  
+  -- Use hardcoded values to avoid proof complications
+  return { var := var.toString, old_val := 0, new_val := 1, 
+           different := by simp }
