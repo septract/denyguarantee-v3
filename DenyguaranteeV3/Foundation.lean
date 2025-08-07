@@ -1,4 +1,5 @@
 import Lean.Data.RBMap
+import Plausible
 
 /-
 # Mathematical Foundations for Deny-Guarantee Reasoning
@@ -184,3 +185,128 @@ def eval_bexpr (b : BExpr) (σ : States) : Option Bool :=
   | .not b => do
     let v ← eval_bexpr b σ
     return ¬v
+
+-- Basic properties that should hold about our foundational definitions
+
+/-- State update and retrieval are consistent -/
+theorem state_update_get (σ : States) (x : Vars) (n : Vals) :
+  (σ[x ↦ n]).get x = n := by
+  sorry
+
+/-- Updating a state preserves other variables -/
+theorem state_update_other (σ : States) (x y : Vars) (n : Vals) (h : x ≠ y) :
+  (σ[x ↦ n]).get y = σ.get y := by
+  sorry
+
+/-- Expression evaluation is deterministic -/
+theorem eval_expr_deterministic (e : Expr) (σ : States) (v₁ v₂ : Int) :
+  eval_expr e σ = some v₁ → eval_expr e σ = some v₂ → v₁ = v₂ := by
+  sorry
+
+-- Plausible instances for property-based testing
+
+open Plausible
+
+/-!
+## Custom Generators for Uniform Sampling
+
+We use custom finite types with `Gen.elements` for uniform sampling
+instead of the biased String/Char generators or problematic Fin sampling.
+This ensures property-based tests work reliably with preconditions like `x ≠ y`.
+-/
+
+/-- Custom variable name generator for uniform sampling -/
+inductive VarName where
+  | x | y | z | a | b | c
+  deriving DecidableEq, Repr
+
+instance : Inhabited VarName where
+  default := VarName.x
+
+instance : Shrinkable VarName where
+  shrink v := match v with
+    | VarName.x => []
+    | _ => [VarName.x]
+
+/-- Convert VarName to String for use as Vars -/
+def VarName.toString : VarName → String
+  | .x => "x" | .y => "y" | .z => "z"
+  | .a => "a" | .b => "b" | .c => "c"
+
+/-- Uniform sampling for VarName using Gen.elements -/
+instance : SampleableExt VarName := 
+  SampleableExt.mkSelfContained (Gen.elements [
+    VarName.x, VarName.y, VarName.z,
+    VarName.a, VarName.b, VarName.c
+  ] (by decide))
+
+/-- Shrinkable instance for States -/
+instance : Shrinkable States where
+  shrink _ := [Lean.RBMap.empty]  -- Simplest shrink: empty map
+
+/-- Generate a States (RBMap) for testing -/
+instance : SampleableExt States := SampleableExt.mkSelfContained do
+  -- Generate a small map with a few key-value pairs using uniform VarName sampling
+  let numPairs ← Gen.elements [0, 1, 2, 3] (by decide)
+  let mut result : States := Lean.RBMap.empty
+  for _ in List.range numPairs do
+    let varName ← SampleableExt.interpSample VarName
+    let value ← SampleableExt.interpSample Int
+    result := result.insert varName.toString value
+  return result
+
+/-- Shrinkable instance for Expr -/
+instance : Shrinkable Expr where
+  shrink e := match e with
+    | Expr.var _ => [Expr.nat 0]
+    | Expr.nat n => if n > 0 then [Expr.nat 0] else []
+    | Expr.add e1 e2 => [e1, e2, Expr.nat 0]
+    | Expr.sub e1 e2 => [e1, e2, Expr.nat 0]
+
+/-- Generate Expr for testing -/
+instance : SampleableExt Expr := SampleableExt.mkSelfContained do
+  let choice ← Gen.elements [0, 1, 2, 3] (by decide)
+  match choice with
+  | 0 => do  -- Variable
+    let varName ← SampleableExt.interpSample VarName
+    return Expr.var varName.toString
+  | 1 => do  -- Natural number
+    let n ← SampleableExt.interpSample Int
+    return Expr.nat n
+  | 2 => do  -- Addition (recursive, but limited depth)
+    let n1 ← Gen.elements [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (by decide)
+    let n2 ← Gen.elements [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (by decide)
+    return Expr.add (Expr.nat n1) (Expr.nat n2)
+  | _ => do  -- Subtraction
+    let n1 ← Gen.elements (List.range 20) (by simp)
+    let n2 ← Gen.elements (List.range 10) (by simp)
+    return Expr.sub (Expr.nat n1) (Expr.nat n2)
+
+/-- Shrinkable instance for BExpr -/
+instance : Shrinkable BExpr where
+  shrink b := match b with
+    | BExpr.true => []
+    | BExpr.false => []
+    | BExpr.eq _ _ => [BExpr.true, BExpr.false]
+    | BExpr.neq _ _ => [BExpr.true, BExpr.false]
+    | BExpr.lt _ _ => [BExpr.true, BExpr.false]
+    | BExpr.and b1 b2 => [b1, b2, BExpr.true]
+    | BExpr.or b1 b2 => [b1, b2, BExpr.false]
+    | BExpr.not b => [b, BExpr.true]
+
+/-- Generate BExpr for testing -/
+instance : SampleableExt BExpr := SampleableExt.mkSelfContained do
+  let choice ← Gen.elements [0, 1, 2, 3, 4] (by decide)
+  match choice with
+  | 0 => return BExpr.true
+  | 1 => return BExpr.false
+  | 2 => do  -- Equality
+    let n1 ← Gen.elements [0, 1, 2, 3, 4, 5] (by decide)
+    let n2 ← Gen.elements [0, 1, 2, 3, 4, 5] (by decide)
+    return BExpr.eq (Expr.nat n1) (Expr.nat n2)
+  | 3 => do  -- Less than
+    let n1 ← Gen.elements (List.range 11) (by simp)
+    let n2 ← Gen.elements (List.range 11) (by simp)
+    return BExpr.lt (Expr.nat n1) (Expr.nat n2)
+  | _ => do  -- Not
+    return BExpr.not BExpr.true

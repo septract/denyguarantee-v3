@@ -102,4 +102,92 @@ section ValidationTests
 
 end ValidationTests
 
+/-! ## Uniform Sampling from Finite Types: The Gen.elements Solution -/
+section UniformSampling
+
+/-!
+### Important Note on Uniform Sampling
+
+⚠️ `SampleableExt.interpSample (Fin n)` does NOT provide uniform distribution, 
+which causes tests with preconditions like `x ≠ y` to fail with "Gave up" messages.
+String generators are similarly biased toward empty strings.
+
+✅ **Solution**: Use `Gen.elements` for perfect uniform sampling from finite types.
+-/
+
+-- Example 1: Simple 3-element type with uniform sampling
+inductive Color where
+  | red | green | blue
+  deriving DecidableEq, Repr
+
+instance : Inhabited Color where
+  default := Color.red
+
+instance : Shrinkable Color where
+  shrink _ := []
+
+-- The key pattern: Use Gen.elements for uniform sampling!  
+instance : SampleableExt Color := 
+  SampleableExt.mkSelfContained (Gen.elements [Color.red, Color.green, Color.blue] (by decide))
+
+-- Test: This should easily satisfy preconditions like x ≠ y
+example : ∀ (x y : Color), x ≠ y → x ≠ y := by
+  plausible (config := {numInst := 100})
+
+-- Test: Should find counterexamples for false universal claims  
+/-- error: Found a counter-example! -/
+#guard_msgs in
+example : ∀ (x y : Color), x ≠ y := by
+  plausible (config := {quiet := true})
+
+-- Demonstrate the uniform sampling works by showing sample output
+-- Uncomment the next line to see uniform distribution:
+-- #eval do IO.println "Color samples:"; for _ in [0:10] do IO.print s!"{← (Gen.elements [Color.red, Color.green, Color.blue] (by decide)).run 10} "
+
+-- Sampling demonstration (produces roughly equal distribution):
+-- #sample Color  -- Uncomment to see random samples
+
+-- Example 2: Larger finite type (6 elements)
+inductive Direction where
+  | north | south | east | west | up | down
+  deriving DecidableEq, Repr
+
+instance : Inhabited Direction where
+  default := Direction.north
+
+instance : Shrinkable Direction where
+  shrink d := match d with
+    | Direction.north => []
+    | _ => [Direction.north]
+
+instance : SampleableExt Direction := 
+  SampleableExt.mkSelfContained (Gen.elements [
+    Direction.north, Direction.south, Direction.east, 
+    Direction.west, Direction.up, Direction.down
+  ] (by decide))
+
+-- Test: Preconditions work well with uniform sampling
+example : ∀ (d1 d2 : Direction), d1 ≠ d2 → d1 ≠ d2 := by
+  plausible (config := {numInst := 200})
+
+/-!
+### Key Pattern for Custom Finite Types:
+
+```lean
+instance : SampleableExt MyType := 
+  SampleableExt.mkSelfContained (Gen.elements [
+    MyType.constructor1, 
+    MyType.constructor2,
+    -- ... all constructors
+  ] (by decide))
+```
+
+This provides:
+- Perfect uniform distribution across constructors
+- Reliable satisfaction of preconditions like `x ≠ y`
+- Efficient property-based testing without bias
+-/
+
+end UniformSampling
+
 end PlausibleTests
