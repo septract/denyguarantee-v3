@@ -7,7 +7,7 @@ import Plausible
 This module defines the basic mathematical structures and types for the deny-guarantee
 formalization, following the development in:
 
-- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009). 
+- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009).
   "Deny-Guarantee Reasoning". ESOP 2009.
 - Technical Report UCAM-CL-TR-736.
 
@@ -24,12 +24,12 @@ This corresponds to the mathematical foundations presented in:
 /-- Variable names - corresponds to "Vars = {x, y, z, ...}" in the paper -/
 abbrev Vars : Type := String
 
-/-- Values are integers for simplicity - corresponds to "Vals = Z" in the paper -/  
+/-- Values are integers for simplicity - corresponds to "Vals = Z" in the paper -/
 abbrev Vals : Type := Int
 
-/-- Program states map variables to values - corresponds to "States = Vars → Vals" 
-    Note: We use RBMap for simplicity and to ensure unique keys. Undefined variables 
-    implicitly have value 0. This finite representation makes operations like 
+/-- Program states map variables to values - corresponds to "States = Vars → Vals"
+    Note: We use RBMap for simplicity and to ensure unique keys. Undefined variables
+    implicitly have value 0. This finite representation makes operations like
     single_var_diff decidable and easy to implement. -/
 abbrev States : Type := Lean.RBMap String Int compare
 
@@ -58,7 +58,7 @@ structure Action where
   /-- The variable being modified -/
   var : Vars
   /-- The old value -/
-  old_val : Vals  
+  old_val : Vals
   /-- The new value -/
   new_val : Vals
   /-- The values must be different -/
@@ -73,12 +73,12 @@ abbrev Actions : Type := Action
 def States.single_var_diff (σ σ' : States) : Option (Vars × Vals × Vals) :=
   -- Get all variables from both states
   let vars1 := σ.toList.map (·.1)
-  let vars2 := σ'.toList.map (·.1)  
+  let vars2 := σ'.toList.map (·.1)
   let all_vars := (vars1 ++ vars2).eraseDups
   -- Find variables that differ between the two states
   let diffs := all_vars.filterMap fun x =>
     let val1 := σ.get x
-    let val2 := σ'.get x  
+    let val2 := σ'.get x
     if val1 ≠ val2 then some (x, val1, val2) else none
   -- Return result only if exactly one variable differs
   match diffs with
@@ -111,7 +111,7 @@ def Action.matches (a : Action) (σ σ' : States) : Prop :=
 /-- Expressions - corresponds to "(Expr) E ::= x | n | E + E | E - E | ..." -/
 inductive Expr where
   | var : String → Expr
-  | nat : Int → Expr  
+  | nat : Int → Expr
   | add : Expr → Expr → Expr
   | sub : Expr → Expr → Expr
   deriving DecidableEq, Repr
@@ -129,7 +129,7 @@ inductive BExpr where
   deriving DecidableEq, Repr
 
 /-- Commands - corresponds to "(Stmts) C ::= x := E | skip | C;C | if B then C else C | while B do C | x := fork C | join E" -/
-inductive Stmt where  
+inductive Stmt where
   | skip : Stmt
   | assign : String → Expr → Stmt
   | seq : Stmt → Stmt → Stmt
@@ -143,14 +143,14 @@ inductive Stmt where
 -- Evaluation functions
 -- Paper: Standard operational semantics for expressions and boolean expressions
 
-/-- Expression evaluation -/  
+/-- Expression evaluation -/
 def eval_expr (e : Expr) (σ : States) : Option Int :=
   match e with
   | .var x => some (σ.get x)
   | .nat n => some n
   | .add e₁ e₂ => do
     let v₁ ← eval_expr e₁ σ
-    let v₂ ← eval_expr e₂ σ  
+    let v₂ ← eval_expr e₂ σ
     return v₁ + v₂
   | .sub e₁ e₂ => do
     let v₁ ← eval_expr e₁ σ
@@ -161,7 +161,7 @@ def eval_expr (e : Expr) (σ : States) : Option Int :=
 def eval_bexpr (b : BExpr) (σ : States) : Option Bool :=
   match b with
   | .true => some true
-  | .false => some false  
+  | .false => some false
   | .eq e₁ e₂ => do
     let v₁ ← eval_expr e₁ σ
     let v₂ ← eval_expr e₂ σ
@@ -198,10 +198,6 @@ theorem state_update_other (σ : States) (x y : Vars) (n : Vals) (h : x ≠ y) :
   (σ[x ↦ n]).get y = σ.get y := by
   sorry
 
-/-- Expression evaluation is deterministic -/
-theorem eval_expr_deterministic (e : Expr) (σ : States) (v₁ v₂ : Int) :
-  eval_expr e σ = some v₁ → eval_expr e σ = some v₂ → v₁ = v₂ := by
-  sorry
 
 -- Plausible instances for property-based testing
 
@@ -234,7 +230,7 @@ def VarName.toString : VarName → String
   | .a => "a" | .b => "b" | .c => "c"
 
 /-- Uniform sampling for VarName using Gen.elements -/
-instance : SampleableExt VarName := 
+instance : SampleableExt VarName :=
   SampleableExt.mkSelfContained (Gen.elements [
     VarName.x, VarName.y, VarName.z,
     VarName.a, VarName.b, VarName.c
@@ -263,24 +259,38 @@ instance : Shrinkable Expr where
     | Expr.add e1 e2 => [e1, e2, Expr.nat 0]
     | Expr.sub e1 e2 => [e1, e2, Expr.nat 0]
 
-/-- Generate Expr for testing -/
-instance : SampleableExt Expr := SampleableExt.mkSelfContained do
-  let choice ← Gen.elements [0, 1, 2, 3] (by decide)
+/-- Generate atomic expressions (variables and numbers) -/
+def genAtomicExpr : Gen Expr := do
+  let choice ← Gen.elements [0, 1] (by decide)
   match choice with
   | 0 => do  -- Variable
     let varName ← SampleableExt.interpSample VarName
     return Expr.var varName.toString
-  | 1 => do  -- Natural number
-    let n ← SampleableExt.interpSample Int
-    return Expr.nat n
-  | 2 => do  -- Addition (recursive, but limited depth)
-    let n1 ← Gen.elements [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (by decide)
-    let n2 ← Gen.elements [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] (by decide)
-    return Expr.add (Expr.nat n1) (Expr.nat n2)
-  | _ => do  -- Subtraction
-    let n1 ← Gen.elements (List.range 20) (by simp)
-    let n2 ← Gen.elements (List.range 10) (by simp)
-    return Expr.sub (Expr.nat n1) (Expr.nat n2)
+  | _ => do  -- Natural number
+    let n ← Gen.choose Int (-10) 10 (by omega)
+    return Expr.nat n.val
+
+/-- Generate Expr with gas-based recursion control -/
+def genExprWithGas : Nat → Gen Expr
+  | 0 => genAtomicExpr  -- No gas left - only atomic expressions
+  | remainingGas + 1 => do
+    -- Have gas - uniform choice between atomic and compound
+    let choice ← Gen.elements [0, 1] (by decide)
+    match choice with
+    | 0 => genAtomicExpr  -- Atomic expression
+    | _ => do  -- Compound expression (inlined)
+      let op ← Gen.elements [0, 1] (by decide)
+      let e1 ← genExprWithGas remainingGas
+      let e2 ← genExprWithGas remainingGas
+      match op with
+      | 0 => return Expr.add e1 e2
+      | _ => return Expr.sub e1 e2
+termination_by gas => gas
+
+/-- Generate Expr for testing with proper gas-based recursion -/
+instance : SampleableExt Expr := SampleableExt.mkSelfContained do
+  let gas ← Gen.choose Nat 0 (← Gen.getSize) (by omega)
+  genExprWithGas gas.val
 
 /-- Shrinkable instance for BExpr -/
 instance : Shrinkable BExpr where
@@ -294,19 +304,46 @@ instance : Shrinkable BExpr where
     | BExpr.or b1 b2 => [b1, b2, BExpr.false]
     | BExpr.not b => [b, BExpr.true]
 
-/-- Generate BExpr for testing -/
-instance : SampleableExt BExpr := SampleableExt.mkSelfContained do
-  let choice ← Gen.elements [0, 1, 2, 3, 4] (by decide)
+/-- Generate atomic boolean expressions -/
+def genAtomicBExpr : Gen BExpr := do
+  let choice ← Gen.elements [0, 1] (by decide)
   match choice with
   | 0 => return BExpr.true
-  | 1 => return BExpr.false
-  | 2 => do  -- Equality
-    let n1 ← Gen.elements [0, 1, 2, 3, 4, 5] (by decide)
-    let n2 ← Gen.elements [0, 1, 2, 3, 4, 5] (by decide)
-    return BExpr.eq (Expr.nat n1) (Expr.nat n2)
-  | 3 => do  -- Less than
-    let n1 ← Gen.elements (List.range 11) (by simp)
-    let n2 ← Gen.elements (List.range 11) (by simp)
-    return BExpr.lt (Expr.nat n1) (Expr.nat n2)
-  | _ => do  -- Not
-    return BExpr.not BExpr.true
+  | _ => return BExpr.false
+
+/-- Generate BExpr with gas-based recursion control -/
+def genBExprWithGas : Nat → Gen BExpr
+  | 0 => genAtomicBExpr  -- No gas left - only atomic boolean expressions
+  | remainingGas + 1 => do
+    -- Have gas - uniform choice between atomic, comparison, and logical
+    let choice ← Gen.elements [0, 1, 2] (by decide)
+    match choice with
+    | 0 => genAtomicBExpr  -- Atomic boolean
+    | 1 => do  -- Comparison expression (inlined)
+      let op ← Gen.elements [0, 1, 2] (by decide)
+      let e1 ← genExprWithGas remainingGas
+      let e2 ← genExprWithGas remainingGas
+      match op with
+      | 0 => return BExpr.eq e1 e2
+      | 1 => return BExpr.neq e1 e2
+      | _ => return BExpr.lt e1 e2
+    | _ => do  -- Logical compound expression (inlined)
+      let op ← Gen.elements [0, 1, 2] (by decide)
+      match op with
+      | 0 => do  -- And
+        let b1 ← genBExprWithGas remainingGas
+        let b2 ← genBExprWithGas remainingGas
+        return BExpr.and b1 b2
+      | 1 => do  -- Or
+        let b1 ← genBExprWithGas remainingGas
+        let b2 ← genBExprWithGas remainingGas
+        return BExpr.or b1 b2
+      | _ => do  -- Not
+        let b ← genBExprWithGas remainingGas
+        return BExpr.not b
+termination_by gas => gas
+
+/-- Generate BExpr for testing with proper gas-based recursion -/
+instance : SampleableExt BExpr := SampleableExt.mkSelfContained do
+  let gas ← Gen.choose Nat 0 (← Gen.getSize) (by omega)
+  genBExprWithGas gas.val
