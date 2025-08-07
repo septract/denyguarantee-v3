@@ -281,6 +281,22 @@ instance : DecidableEq FractionDG := fun x y =>
 
 instance : Inhabited FractionDG := ⟨FractionDG.empty⟩
 
+/-- Decidable instance for well-formedness predicate -/
+instance : DecidablePred FractionDG.wf := fun f =>
+  match f with
+  | .empty => isTrue True.intro
+  | .full => isTrue True.intro  
+  | .deny π => 
+    if h : 0 < π ∧ π < 1 then
+      isTrue h
+    else
+      isFalse h
+  | .guar π => 
+    if h : 0 < π ∧ π < 1 then
+      isTrue h
+    else  
+      isFalse h
+
 /-- Convert FractionDG to readable string -/
 def FractionDG.toString : FractionDG → String
   | empty => "0"

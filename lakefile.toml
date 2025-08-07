@@ -1,6 +1,6 @@
 name = "denyguarantee-v3"
 version = "0.1.0"
-defaultTargets = ["denyguarantee-v3"]
+defaultTargets = ["denyguarantee-v3", "Tests"]
 
 [[require]]
 name = "batteries"

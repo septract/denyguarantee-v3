@@ -1,5 +1,6 @@
 import Lean.Data.RBMap
 import Plausible
+import Mathlib.Tactic.Linarith
 
 /-
 # Mathematical Foundations for Deny-Guarantee Reasoning
@@ -357,7 +358,13 @@ instance : Shrinkable Action where
 
 /-- Generate Action for testing -/
 instance : SampleableExt Action := SampleableExt.mkSelfContained do
-  let var ← SampleableExt.interpSample VarName  
-  -- Use hardcoded values to avoid proof complications
-  return { var := var.toString, old_val := 0, new_val := 1, 
-           different := by simp }
+  let var ← SampleableExt.interpSample VarName
+  let old_val ← Gen.choose Int (-10) 10 (by omega)
+  let choice ← Gen.elements [0, 1, 2] (by decide)
+  match choice with
+  | 0 => -- Increment by 1
+    return { var := var.toString, old_val := old_val.val, new_val := old_val.val + 1, different := by linarith }
+  | 1 => -- Decrement by 1
+    return { var := var.toString, old_val := old_val.val, new_val := old_val.val - 1, different := by linarith }
+  | _ => -- Larger change (add 5)
+    return { var := var.toString, old_val := old_val.val, new_val := old_val.val + 5, different := by linarith }
