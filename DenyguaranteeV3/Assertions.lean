@@ -99,7 +99,8 @@ def expr_to_thread_id (E : Expr) (σ : States) : Option ThreadIDs :=
 def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Prop
   | Assertion.bool B => 
     -- Boolean assertion: B holds, no permissions, empty thread queue
-    eval_bexpr B σ = true ∧ (∀ a, pr a = FractionDG.empty) ∧ γ.isEmpty
+    -- Paper: "σ, pr, γ |= B ⇐⇒ ([[B]]σ = tt) ∧ (∀a. pr(a) = 0) ∧ (γ = ∅)"
+    eval_bexpr B σ = some true ∧ (∀ a, pr a = FractionDG.empty) ∧ γ.isEmpty
   | Assertion.perm pr' => 
     -- Permission assertion: exactly permission pr', empty thread queue
     pr = pr' ∧ γ.isEmpty
@@ -111,8 +112,9 @@ def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Pr
     False
   | Assertion.thread E P => 
     -- Thread assertion: queue contains exactly thread E with assertion P
+    -- Paper: "σ, pr, γ |= Thread(E, P) ⇐⇒ γ = [[[E]]σ 7→ P]"
     match expr_to_thread_id E σ with
-    | some t => γ = ThreadQueues.singleton t P ∧ (∀ a, pr a = FractionDG.empty)
+    | some t => γ = ThreadQueues.singleton t P
     | none => False
   | Assertion.imp P Q => 
     -- Implication: if P holds then Q holds (classical implication)
@@ -126,12 +128,13 @@ def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Pr
       satisfies σ pr₂ γ₂ Q
   | Assertion.wand P Q => 
     -- Magic wand: for any disjoint resource satisfying P, combined resource satisfies Q
-    ∀ pr' γ', 
-      satisfies σ pr' γ' P → 
-      (∀ a, (pr a ⊞ pr' a).isSome) →
-      γ.union γ' ≠ none →
-      ∃ γ_combined, γ.union γ' = some γ_combined ∧
-      satisfies σ (fun a => (pr a ⊞ pr' a).getD FractionDG.empty) γ_combined Q
+    -- Paper: "σ, pr, γ |= P1 −∗ P2 ⇐⇒ ∀pr1, pr2, γ1, γ2. pr2 = pr ⊕ pr1 ∧ γ2 = γ ] γ1 ∧ (σ, pr1, γ1 |= P1) implies (σ, pr2, γ2 |= P2)"
+    ∀ pr₁ γ₁, 
+      satisfies σ pr₁ γ₁ P → 
+      (∀ a, (pr a ⊞ pr₁ a).isSome) →
+      γ.union γ₁ ≠ none →
+      ∃ γ₂, γ.union γ₁ = some γ₂ ∧
+      satisfies σ (fun a => (pr a ⊞ pr₁ a).getD FractionDG.empty) γ₂ Q
   | Assertion.exists x P => 
     -- Existential quantification: there exists a value for x such that P holds
     ∃ v : Vals, satisfies (σ.update x v) pr γ P
