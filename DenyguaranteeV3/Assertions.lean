@@ -1,12 +1,13 @@
 import DenyguaranteeV3.Foundation
 import DenyguaranteeV3.Permissions
+import Plausible
 
 /-
 # Assertion Language and Semantics for Deny-Guarantee Reasoning
 
 This module implements the assertion language and its interpretation, following the development in:
 
-- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009). 
+- Dodds, M., Feng, X., Parkinson, M., Vafeiadis, V. (2009).
   "Deny-Guarantee Reasoning". ESOP 2009.
 - Technical Report UCAM-CL-TR-736.
 
@@ -84,6 +85,12 @@ def threads (γ : ThreadQueues) : List ThreadIDs :=
 
 end ThreadQueues
 
+-- Repr instance for ThreadQueues
+-- TODO: Improve ThreadQueues Repr to show internal structure for better test coverage analysis
+-- Currently shows opaque "⟨ThreadQueues⟩" which doesn't reveal the generated content
+instance : Repr ThreadQueues where
+  reprPrec _ _ := "⟨ThreadQueues⟩"
+
 -- Helper Functions (defined before use in semantics)
 
 /-- Safely convert expression value to thread ID -/
@@ -97,50 +104,50 @@ def expr_to_thread_id (E : Expr) (σ : States) : Option ThreadIDs :=
 
 /-- Assertion satisfaction relation - corresponds to Definition 4.1 in the paper -/
 def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Prop
-  | Assertion.bool B => 
+  | Assertion.bool B =>
     -- Boolean assertion: B holds, no permissions, empty thread queue
     -- Paper: "σ, pr, γ |= B ⇐⇒ ([[B]]σ = tt) ∧ (∀a. pr(a) = 0) ∧ (γ = ∅)"
     eval_bexpr B σ = some true ∧ (∀ a, pr a = FractionDG.empty) ∧ γ.isEmpty
-  | Assertion.perm pr' => 
+  | Assertion.perm pr' =>
     -- Permission assertion: exactly permission pr', empty thread queue
     pr = pr' ∧ γ.isEmpty
-  | Assertion.full => 
+  | Assertion.full =>
     -- Full permission: all actions have full permission, empty thread queue
     (∀ a, pr a = FractionDG.full) ∧ γ.isEmpty
-  | Assertion.false => 
+  | Assertion.false =>
     -- False assertion: never satisfied
     False
-  | Assertion.thread E P => 
+  | Assertion.thread E P =>
     -- Thread assertion: queue contains exactly thread E with assertion P
     -- Paper: "σ, pr, γ |= Thread(E, P) ⇐⇒ γ = [[[E]]σ 7→ P]"
     match expr_to_thread_id E σ with
     | some t => γ = ThreadQueues.singleton t P
     | none => False
-  | Assertion.imp P Q => 
+  | Assertion.imp P Q =>
     -- Implication: if P holds then Q holds (classical implication)
     satisfies σ pr γ P → satisfies σ pr γ Q
-  | Assertion.star P Q => 
+  | Assertion.star P Q =>
     -- Separating conjunction: P and Q hold on disjoint resources
-    ∃ pr₁ pr₂ γ₁ γ₂, 
-      (∀ a, pr₁ a ⊞ pr₂ a = some (pr a)) ∧ 
+    ∃ pr₁ pr₂ γ₁ γ₂,
+      (∀ a, pr₁ a ⊞ pr₂ a = some (pr a)) ∧
       γ₁.union γ₂ = some γ ∧
-      satisfies σ pr₁ γ₁ P ∧ 
+      satisfies σ pr₁ γ₁ P ∧
       satisfies σ pr₂ γ₂ Q
-  | Assertion.wand P Q => 
+  | Assertion.wand P Q =>
     -- Magic wand: for any disjoint resource satisfying P, combined resource satisfies Q
     -- Paper: "σ, pr, γ |= P1 −∗ P2 ⇐⇒ ∀pr1, pr2, γ1, γ2. pr2 = pr ⊕ pr1 ∧ γ2 = γ ] γ1 ∧ (σ, pr1, γ1 |= P1) implies (σ, pr2, γ2 |= P2)"
-    ∀ pr₁ γ₁, 
-      satisfies σ pr₁ γ₁ P → 
+    ∀ pr₁ γ₁,
+      satisfies σ pr₁ γ₁ P →
       (∀ a, (pr a ⊞ pr₁ a).isSome) →
       γ.union γ₁ ≠ none →
       ∃ γ₂, γ.union γ₁ = some γ₂ ∧
       satisfies σ (fun a => (pr a ⊞ pr₁ a).getD FractionDG.empty) γ₂ Q
-  | Assertion.exists x P => 
+  | Assertion.exists x P =>
     -- Existential quantification: there exists a value for x such that P holds
     ∃ v : Vals, satisfies (σ.update x v) pr γ P
 
--- Notation for assertion satisfaction
-notation:50 σ ", " pr ", " γ " ⊨ " P => satisfies σ pr γ P
+-- Notation for assertion satisfaction (bracketed to avoid comma conflicts)
+notation:50 "(" σ ", " pr ", " γ ")" " ⊨ " P => satisfies σ pr γ P
 
 -- Helper Functions for Semantics
 
@@ -157,19 +164,19 @@ def combine_perms (pr₁ pr₂ : PermDG) : Option PermDG :=
 def Assertion.true : Assertion := Assertion.bool BExpr.true
 
 /-- Conjunction (derived from separating conjunction when resources can be combined) -/
-def Assertion.and (P Q : Assertion) : Assertion := 
+def Assertion.and (P Q : Assertion) : Assertion :=
   Assertion.star P Q
 
 /-- Disjunction -/
-def Assertion.or (P Q : Assertion) : Assertion := 
+def Assertion.or (P Q : Assertion) : Assertion :=
   Assertion.imp (Assertion.imp P Assertion.false) Q
 
 /-- Universal quantification (dual of existential) -/
-def Assertion.forall (x : String) (P : Assertion) : Assertion := 
+def Assertion.forall (x : String) (P : Assertion) : Assertion :=
   Assertion.imp (Assertion.exists x (Assertion.imp P Assertion.false)) Assertion.false
 
 /-- Empty assertion (no resources) -/
-def Assertion.emp : Assertion := 
+def Assertion.emp : Assertion :=
   Assertion.perm (fun _ => FractionDG.empty)
 
 /-- Points-to assertion for a variable -/
@@ -181,27 +188,27 @@ def Assertion.pointsTo (x : Vars) (v : Vals) : Assertion :=
 
 /-- A predicate is precise if it determines the exact resource needed -/
 def isPrecise (P : Assertion) : Prop :=
-  ∀ σ pr₁ pr₂ γ₁ γ₂, 
-    satisfies σ pr₁ γ₁ P → 
-    satisfies σ pr₂ γ₂ P → 
+  ∀ σ pr₁ pr₂ γ₁ γ₂,
+    satisfies σ pr₁ γ₁ P →
+    satisfies σ pr₂ γ₂ P →
     pr₁ = pr₂ ∧ γ₁ = γ₂
 
--- Stability Predicate  
+-- Stability Predicate
 -- Paper: "Stability under interference" (tech report, page 13)
 
 /-- An assertion is stable if it remains true under allowed interference -/
 def isStable (P : Assertion) (R : Action → Prop) : Prop :=
-  ∀ σ σ' pr γ a, 
-    satisfies σ pr γ P → 
-    R a → 
-    (σ.get a.var = a.old_val ∧ σ'.get a.var = a.new_val) → 
+  ∀ σ σ' pr γ a,
+    satisfies σ pr γ P →
+    R a →
+    (σ.get a.var = a.old_val ∧ σ'.get a.var = a.new_val) →
     satisfies σ' pr γ P
 
 /-- An assertion is stable if it remains true under allowed state transitions -/
 def isStable' (P : Assertion) (trans : States → States → Prop) : Prop :=
-  ∀ σ σ' pr γ, 
-    satisfies σ pr γ P → 
-    trans σ σ' → 
+  ∀ σ σ' pr γ,
+    satisfies σ pr γ P →
+    trans σ σ' →
     satisfies σ' pr γ P
 
 /-- An assertion is valid if it holds for all states and resources -/
@@ -224,7 +231,7 @@ theorem star_comm (P Q : Assertion) :
 
 /-- Separating conjunction is associative -/
 theorem star_assoc (P Q R : Assertion) :
-  ∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.star P Q) R) ↔ 
+  ∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.star P Q) R) ↔
             satisfies σ pr γ (Assertion.star P (Assertion.star Q R)) := by
   sorry
 
@@ -245,6 +252,9 @@ def Assertion.toString : Assertion → String
   | Assertion.exists x _ => s!"∃{x}. P"
 
 instance : ToString Assertion := ⟨Assertion.toString⟩
+
+instance : Repr Assertion where
+  reprPrec a _ := Assertion.toString a
 
 -- Well-formedness for Thread Queues
 /-- Thread queues should not contain duplicate thread IDs -/
@@ -281,8 +291,8 @@ theorem star_emp_right (P : Assertion) :
 
 /-- Full permission implies any permission assertion -/
 theorem full_implies_perm (pr : PermDG) :
-  ∀ σ γ, satisfies σ (fun _ => FractionDG.full) γ Assertion.full → 
-         ∃ (pr' : PermDG), (∀ a, pr a ⊞ pr' a = some FractionDG.full) ∧ 
+  ∀ σ γ, satisfies σ (fun _ => FractionDG.full) γ Assertion.full →
+         ∃ (pr' : PermDG), (∀ a, pr a ⊞ pr' a = some FractionDG.full) ∧
                           satisfies σ pr γ (Assertion.perm pr) := by
   sorry
 
@@ -295,3 +305,82 @@ theorem thread_precise (E : Expr) (P : Assertion) :
 theorem perm_precise (pr : PermDG) :
   isPrecise (Assertion.perm pr) := by
   sorry
+
+
+-- Plausible instances for property-based testing
+
+open Plausible
+
+/-- Shrinkable instance for Assertion -/
+instance : Shrinkable Assertion where
+  shrink a := match a with
+    -- | Assertion.bool _ => [Assertion.true, Assertion.false]
+    | Assertion.perm _ => [Assertion.emp]
+    -- | Assertion.full => [Assertion.emp]
+    | Assertion.false => []
+    | Assertion.thread _ _ => [Assertion.false]
+    -- | Assertion.imp p q => [p, q, Assertion.true]
+    -- | Assertion.star p q => [p, q, Assertion.emp]
+    -- | Assertion.wand p q => [p, q, Assertion.true]
+    | Assertion.exists _ p => [p]
+    | _ => []
+
+/-- Generate atomic assertions (bool, perm, full, false) -/
+def genAtomicAssertion : Gen Assertion := do
+  let choice ← Gen.choose Nat 0 3 (by omega)
+  match choice.val with
+  | 0 => do  -- Boolean assertion
+    let bexpr ← SampleableExt.interpSample BExpr
+    return Assertion.bool bexpr
+  | 1 => do  -- Permission assertion
+    let perm ← SampleableExt.interpSample PermDG
+    return Assertion.perm perm
+  | 2 => return Assertion.full
+  | _ => return Assertion.false
+
+/-- Generate Assertion with controlled recursion depth -/
+def genAssertionWithDepth : Nat → Gen Assertion
+  | 0 => genAtomicAssertion  -- Base case: atomic assertions only
+  | depth + 1 => do
+    let choice ← Gen.choose Nat 0 2 (by omega)
+    match choice.val with
+    | 0 => genAtomicAssertion  -- Still allow atomic at any depth
+    | 1 => do  -- Binary compound assertions
+      let op ← Gen.choose Nat 0 2 (by omega)
+      let p ← genAssertionWithDepth depth
+      let q ← genAssertionWithDepth depth
+      match op.val with
+      | 0 => return Assertion.imp p q
+      | 1 => return Assertion.star p q
+      | _ => return Assertion.wand p q
+    | _ => do  -- Quantified or thread assertions
+      let op ← Gen.choose Nat 0 1 (by omega)
+      match op.val with
+      | 0 => do  -- Existential quantification
+        let varName ← SampleableExt.interpSample VarName
+        let p ← genAssertionWithDepth depth
+        return Assertion.exists varName.toString p
+      | _ => do  -- Thread assertion
+        let expr ← SampleableExt.interpSample Expr
+        let p ← genAssertionWithDepth depth
+        return Assertion.thread expr p
+termination_by depth => depth
+
+/-- Enhanced Assertion generator with proper coverage -/
+instance : SampleableExt Assertion := SampleableExt.mkSelfContained do
+  let maxDepth ← Gen.choose Nat 0 2 (by omega)  -- Limit recursion depth
+  genAssertionWithDepth maxDepth.val
+
+/-- Shrinkable instance for ThreadQueues -/
+instance : Shrinkable ThreadQueues where
+  shrink γ := [ThreadQueues.empty] ++ (match γ with | [] => [] | _ :: rest => [rest])
+
+/-- Enhanced ThreadQueues generator -/
+instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
+  let numThreads ← Gen.choose Nat 0 2 (by omega)
+  let mut result : ThreadQueues := ThreadQueues.empty
+  for i in List.range numThreads.val do
+    let threadId ← SampleableExt.interpSample ThreadIDs
+    let assertion ← genAtomicAssertion  -- Use atomic assertions to avoid infinite recursion
+    result := ThreadQueues.update result threadId assertion
+  return result

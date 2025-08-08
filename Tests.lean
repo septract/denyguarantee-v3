@@ -3,3 +3,4 @@
 import Tests.PlausibleTests
 import Tests.FoundationTests
 import Tests.PermissionsTests
+import Tests.AssertionsTests

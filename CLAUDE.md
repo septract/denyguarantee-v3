@@ -87,6 +87,17 @@ When making changes to Lean proof files:
 3. Fix any errors before proceeding to the next edit
 4. Only make multiple changes at once when propagating definition changes
 
+### Issue Tracking
+
+**CRITICAL**: All issues, improvements, or future work that cannot be addressed immediately should be marked with `TODO:` comments in the code. This ensures nothing is forgotten and provides clear documentation of known limitations.
+
+Examples:
+- `-- TODO: Add decidable instances for assertion satisfaction testing`
+- `-- TODO: Improve ThreadQueues Repr to show internal structure` 
+- `-- TODO: Implement soundness theorem for operational semantics`
+
+Do not leave issues unmarked or assume they will be remembered later.
+
 ### Stage Completion Verification
 Before advancing to next stage:
 1. Run `lake build` to ensure no compilation errors
