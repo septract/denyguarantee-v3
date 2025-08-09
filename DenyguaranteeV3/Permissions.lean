@@ -87,8 +87,8 @@ infixl:70 " ⊞ " => FractionDG.add
 /-- Permission maps assign fractional permissions to actions -/
 def PermDG : Type := Action → FractionDG
 
-/-- Repr instance for PermDG (simplified representation for testing) -/
-instance : Repr PermDG := ⟨fun _ _ => "⟨PermDG⟩"⟩
+-- EmptyCollection instance for function-based PermDG
+instance : EmptyCollection PermDG := ⟨fun _ => FractionDG.empty⟩
 
 -- Permission Inverse Operation
 -- Paper: "inv(π) = 1-π" for fractional permissions (tech report, page 9)
@@ -154,11 +154,11 @@ theorem perm_add_empty (x : FractionDG) : x ⊞ FractionDG.empty = some x := by
 
 /-- Cancellativity property - only holds when additions are defined and permissions are well-formed -/
 theorem perm_add_cancel (x y z : FractionDG) :
-  x.wf → y.wf → z.wf → 
+  x.wf → y.wf → z.wf →
   ∀ (w : FractionDG), x ⊞ z = some w → y ⊞ z = some w → x = y := by
   intro hx_wf hy_wf hz_wf w Hx Hy
   cases z with
-  | empty => 
+  | empty =>
     -- When z = empty, x ⊞ empty = some x and y ⊞ empty = some y
     rw [perm_add_empty x] at Hx
     rw [perm_add_empty y] at Hy
@@ -168,18 +168,18 @@ theorem perm_add_cancel (x y z : FractionDG) :
   | full =>
     -- When z = full, only empty ⊞ full = some full
     cases x with
-    | empty => 
+    | empty =>
       -- empty ⊞ full = some full
       simp [FractionDG.add] at Hx
       cases y with
       | empty => rfl  -- both are empty
-      | full => 
+      | full =>
         -- full ⊞ full = none, contradicts Hy : y ⊞ full = some w
         simp [FractionDG.add] at Hy
-      | deny _ => 
+      | deny _ =>
         -- deny _ ⊞ full = none, contradicts Hy
         simp [FractionDG.add] at Hy
-      | guar _ => 
+      | guar _ =>
         -- guar _ ⊞ full = none, contradicts Hy
         simp [FractionDG.add] at Hy
     | full =>
@@ -285,16 +285,16 @@ instance : Inhabited FractionDG := ⟨FractionDG.empty⟩
 instance : DecidablePred FractionDG.wf := fun f =>
   match f with
   | .empty => isTrue True.intro
-  | .full => isTrue True.intro  
-  | .deny π => 
+  | .full => isTrue True.intro
+  | .deny π =>
     if h : 0 < π ∧ π < 1 then
       isTrue h
     else
       isFalse h
-  | .guar π => 
+  | .guar π =>
     if h : 0 < π ∧ π < 1 then
       isTrue h
-    else  
+    else
       isFalse h
 
 /-- Convert FractionDG to readable string -/
@@ -340,6 +340,8 @@ to support property-based testing of the permission algebra theorems.
 -/
 
 /-- Generate a rational number in the range (0, 1) for fractional permissions -/
+-- TODO: Hard-coded range [2,10] for denominators limits fraction diversity. Consider expanding
+-- range or using more sophisticated distribution to better test edge cases
 def genFractionalRat : Gen Rat := do
   -- Generate numerator and denominator to create fractions in (0,1)
   let denom ← Gen.choose Nat 2 10 (by omega)  -- denominator between 2 and 10
@@ -359,32 +361,68 @@ instance : SampleableExt FractionDG := SampleableExt.mkSelfContained do
   let choice ← Gen.elements [0, 1, 2, 3] (by decide)
   match choice with
   | 0 => return FractionDG.empty  -- Empty permission
-  | 1 => return FractionDG.full   -- Full permission  
+  | 1 => return FractionDG.full   -- Full permission
   | 2 => do  -- Deny permission with valid fraction
     let π ← genFractionalRat
     return FractionDG.deny π
   | _ => do  -- Guarantee permission with valid fraction
-    let π ← genFractionalRat  
+    let π ← genFractionalRat
     return FractionDG.guar π
 
-/-- Generate finite PermDG maps for testing by sampling a few key-value pairs -/
-def genPermDG : Gen PermDG := do
-  -- Generate a few Action-FractionDG pairs to create a finite map representation
+-- Finite representation for sampling
+-- This approach uses explicit finite mappings with a default value to enable
+-- property-based testing while maintaining mathematical correctness of infinite domains
+structure FinitePermDG where
+  explicit : List (Action × FractionDG)  -- Finite explicit mappings
+  default : FractionDG                   -- Default value for unmapped actions
+
+-- Convert finite representation to mathematical function
+def FinitePermDG.toPermDG (fpr : FinitePermDG) : PermDG :=
+  fun a => (fpr.explicit.lookup a).getD fpr.default
+
+/-- Simple Repr instance for PermDG -/
+-- TODO: Hard-coded sample actions limit representativeness. Consider using a deterministic
+-- set that better matches Action generation patterns (variables x,y,z,a,b,c with diverse value ranges)
+instance : Repr PermDG where
+  reprPrec pr _ := 
+    -- Test a few sample actions to infer structure
+    let sample_actions : List Action := [
+      ⟨"x", 0, 1, by simp⟩,
+      ⟨"y", 0, 1, by simp⟩
+    ]
+    let sample_values := sample_actions.map pr
+    let all_empty := sample_values.all (· == FractionDG.empty)
+    let all_full := sample_values.all (· == FractionDG.full)
+    
+    if all_empty then "⟨PermDG: empty⟩"
+    else if all_full then "⟨PermDG: full⟩"
+    else s!"⟨PermDG: mixed⟩"
+
+/-- Custom Shrinkable instance for PermDG -/
+instance : Shrinkable PermDG where
+  shrink _ := [fun _ => FractionDG.empty]  -- Simple shrinking: empty function
+
+/-- Custom SampleableExt instance for PermDG using finite representation -/
+instance : SampleableExt PermDG := SampleableExt.mkSelfContained do
+  -- Generate finite explicit mappings
+  -- TODO: Hard-coded limit [0,1,2,3] for number of explicit mappings. Consider making this
+  -- configurable based on test complexity needs or deriving from Action space size
   let numPairs ← Gen.elements [0, 1, 2, 3] (by decide)
   let mut pairs : List (Action × FractionDG) := []
   for _ in List.range numPairs do
-    let action ← SampleableExt.interpSample Action  
+    let action ← SampleableExt.interpSample Action
     let perm ← SampleableExt.interpSample FractionDG
-    pairs := (action, perm) :: pairs
-  -- Return a function that uses the generated pairs, defaulting to empty for other actions
-  return fun a => 
-    match pairs.find? (fun (action, _) => action = a) with
-    | some (_, perm) => perm
-    | none => FractionDG.empty
-
-/-- Shrinkable instance for PermDG (simplified) -/
-instance : Shrinkable PermDG where
-  shrink _ := [fun _ => FractionDG.empty]  -- Simplest shrink: constant empty function
-
-/-- SampleableExt instance for PermDG using finite map generation -/
-instance : SampleableExt PermDG := SampleableExt.mkSelfContained genPermDG
+    -- Only add non-empty permissions to keep the map finite and meaningful
+    if !perm.isEmpty then
+      pairs := (action, perm) :: pairs
+  
+  -- Generate default value (usually empty, sometimes full for Assertion.full testing)
+  -- TODO: Hard-coded probability distribution (3/4 empty, 1/4 full). Consider making this
+  -- configurable or deriving from mathematical properties of permission algebra
+  let default ← Gen.elements [
+    FractionDG.empty, FractionDG.empty, FractionDG.empty, -- 3/4 chance empty
+    FractionDG.full                                        -- 1/4 chance full
+  ] (by decide)
+  
+  let finitePermDG : FinitePermDG := ⟨pairs, default⟩
+  return finitePermDG.toPermDG

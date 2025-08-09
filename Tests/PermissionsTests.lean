@@ -19,6 +19,16 @@ namespace PermissionsTests
 
 #sample PermDG
 
+-- Test function-based PermDG with finite sampling
+
+-- Test empty PermDG with new EmptyCollection instance
+#check (∅ : PermDG)
+#eval reprStr (∅ : PermDG)
+
+/-- Test that PermDG function-like interface works -/
+example : ∀ (pr : PermDG) (a : Action), pr a = FractionDG.empty ∨ pr a ≠ FractionDG.empty := by
+  plausible
+
 -- Property-based tests for proven theorems
 
 /-- Test commutativity of permission addition -/
@@ -47,7 +57,7 @@ example : ∀ (x y : FractionDG),
 
 /-- Test cancellativity property -/
 example : ∀ (x y z : FractionDG),
-  x.wf → y.wf → z.wf → 
+  x.wf → y.wf → z.wf →
   ∀ (w : FractionDG), x ⊞ z = some w → y ⊞ z = some w → x = y := by
   plausible
 

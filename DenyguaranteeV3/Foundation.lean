@@ -98,6 +98,15 @@ instance : Inhabited Action where
 instance : Repr Action where
   reprPrec a _ := s!"⟨{a.var}: {a.old_val} → {a.new_val}⟩"
 
+instance : Ord Action where
+  compare a b := 
+    match compare a.var b.var with
+    | Ordering.eq => 
+      match compare a.old_val b.old_val with
+      | Ordering.eq => compare a.new_val b.new_val
+      | other => other
+    | other => other
+
 -- Conversion between actions and state pairs
 -- Paper represents actions as pairs (σ, σ') where σ' = σ[x ↦ n']
 

@@ -45,6 +45,9 @@ namespace ThreadQueues
 /-- Empty thread queue -/
 def empty : ThreadQueues := []
 
+/-- EmptyCollection instance for ThreadQueues -/
+instance : EmptyCollection ThreadQueues := ⟨[]⟩
+
 /-- Look up assertion for a thread ID -/
 def get (γ : ThreadQueues) (t : ThreadIDs) : Option Assertion :=
   List.lookup t γ
@@ -85,13 +88,20 @@ def threads (γ : ThreadQueues) : List ThreadIDs :=
 
 end ThreadQueues
 
--- Repr instance for ThreadQueues
--- TODO: Improve ThreadQueues Repr to show internal structure for better test coverage analysis
--- Currently shows opaque "⟨ThreadQueues⟩" which doesn't reveal the generated content
-instance : Repr ThreadQueues where
-  reprPrec _ _ := "⟨ThreadQueues⟩"
+-- TODO: ThreadQueues Repr moved after Assertion Repr to resolve circular dependency
 
 -- Helper Functions (defined before use in semantics)
+
+/-- Try to combine two permission maps -/
+-- Note: This is a simplified implementation. The paper defines pr₁ ⊕ pr₂ as pointwise
+-- combination where pr(a) = pr₁(a) ⊕ pr₂(a) for all actions a, and the result is
+-- undefined if any individual permission addition fails.
+-- TODO: Complete implementation should check compatibility of ALL actions, not just
+-- the finitely many that might be explicitly represented in our sampling approach
+def combine_perms (pr₁ pr₂ : PermDG) : Option PermDG :=
+  -- For simplicity, we assume compatibility and return the pointwise combination
+  -- In a complete implementation, we'd need to verify ∀ a, (pr₁ a ⊞ pr₂ a).isSome  
+  some (fun a => (pr₁ a ⊞ pr₂ a).getD FractionDG.empty)
 
 /-- Safely convert expression value to thread ID -/
 def expr_to_thread_id (E : Expr) (σ : States) : Option ThreadIDs :=
@@ -141,7 +151,7 @@ def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Pr
       (∀ a, (pr a ⊞ pr₁ a).isSome) →
       γ.union γ₁ ≠ none →
       ∃ γ₂, γ.union γ₁ = some γ₂ ∧
-      satisfies σ (fun a => (pr a ⊞ pr₁ a).getD FractionDG.empty) γ₂ Q
+      satisfies σ ((combine_perms pr pr₁).getD (fun _ => FractionDG.empty)) γ₂ Q
   | Assertion.exists x P =>
     -- Existential quantification: there exists a value for x such that P holds
     ∃ v : Vals, satisfies (σ.update x v) pr γ P
@@ -150,12 +160,6 @@ def satisfies (σ : States) (pr : PermDG) (γ : ThreadQueues) : Assertion → Pr
 notation:50 "(" σ ", " pr ", " γ ")" " ⊨ " P => satisfies σ pr γ P
 
 -- Helper Functions for Semantics
-
-/-- Try to combine two permission maps -/
-def combine_perms (pr₁ pr₂ : PermDG) : Option PermDG :=
-  -- For simplicity, we just return the combined function
-  -- In a real implementation, we'd check all actions can be combined
-  some (fun a => (pr₁ a ⊞ pr₂ a).getD FractionDG.empty)
 
 -- Derived Assertions and Properties
 -- Paper: Additional constructs and properties (tech report, page 12)
@@ -255,6 +259,15 @@ instance : ToString Assertion := ⟨Assertion.toString⟩
 
 instance : Repr Assertion where
   reprPrec a _ := Assertion.toString a
+
+-- Repr instance for ThreadQueues (now that Assertion Repr is available)
+-- Shows internal structure: [(threadId, assertion), ...] for better test coverage analysis
+instance : Repr ThreadQueues where
+  reprPrec γ _ := 
+    let pairs := γ.map (fun (tid, assertion) => 
+      s!"({tid}, {reprStr assertion})")
+    let content := String.intercalate ", " pairs
+    s!"[{content}]"
 
 -- Well-formedness for Thread Queues
 /-- Thread queues should not contain duplicate thread IDs -/
@@ -368,6 +381,8 @@ termination_by depth => depth
 
 /-- Enhanced Assertion generator with proper coverage -/
 instance : SampleableExt Assertion := SampleableExt.mkSelfContained do
+  -- TODO: Hard-coded max depth limit [0,2] may not provide sufficient test coverage
+  -- for complex nested assertions. Consider making this configurable
   let maxDepth ← Gen.choose Nat 0 2 (by omega)  -- Limit recursion depth
   genAssertionWithDepth maxDepth.val
 
@@ -377,6 +392,8 @@ instance : Shrinkable ThreadQueues where
 
 /-- Enhanced ThreadQueues generator -/
 instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
+  -- TODO: Hard-coded limit [0,2] for number of threads may not adequately test
+  -- concurrent scenarios with higher thread counts
   let numThreads ← Gen.choose Nat 0 2 (by omega)
   let mut result : ThreadQueues := ThreadQueues.empty
   for i in List.range numThreads.val do

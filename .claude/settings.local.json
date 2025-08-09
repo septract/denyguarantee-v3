@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:leanprover-community.github.io)",
+      "Bash(lake build:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(lean:*)"
+    ],
+    "deny": []
+  }
+}
