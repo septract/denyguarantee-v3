@@ -19,6 +19,10 @@ The associated technical report is available locally and online:
 
 ## Build Commands
 
+**Preferred (MCP Server):**
+- `mcp__lean-lsp__lean_build` - Build Lean projects with detailed diagnostics and LSP restart
+
+**Direct Lake Commands:**
 - `lake build` - Build the entire project (including tests)
 - `lake build DenyguaranteeV3` - Build only the main library
 - `lake build Tests` - Build only the test suite
@@ -26,6 +30,8 @@ The associated technical report is available locally and online:
 - `lake exe denyguarantee-v3` - Build and run the main executable
 - `lake clean` - Remove build outputs
 - `lake update` - Update dependencies
+
+**Note**: Use MCP server tools for interactive development and `lake` commands for automation or when MCP is unavailable.
 
 ## Project Structure
 
@@ -83,9 +89,11 @@ Uses Lean 4.21.0 as specified in lean-toolchain.
 When making changes to Lean proof files:
 
 1. Make edits using `sorry` for partial proofs
-2. Run `lake build <target file>` after each edit to check it builds
+2. Check builds after each edit using `mcp__lean-lsp__lean_build` or `mcp__lean-lsp__lean_diagnostic_messages` 
 3. Fix any errors before proceeding to the next edit
 4. Only make multiple changes at once when propagating definition changes
+
+**Interactive Development**: Use `mcp__lean-lsp__lean_goal` and `mcp__lean-lsp__lean_hover_info` frequently to understand proof state and available tactics.
 
 ### Issue Tracking
 
@@ -100,7 +108,7 @@ Do not leave issues unmarked or assume they will be remembered later.
 
 ### Stage Completion Verification
 Before advancing to next stage:
-1. Run `lake build` to ensure no compilation errors
+1. Ensure no compilation errors using `mcp__lean-lsp__lean_build` or `lake build` 
 2. Verify zero `sorry` statements in current stage: `grep -r "sorry" DenyguaranteeV3/`
 3. Update `TODO.md` to mark stage as completed
 4. Cross-reference all definitions against paper sections
@@ -118,7 +126,7 @@ Before advancing to next stage:
 - Cross-reference theorem names with paper theorem numbers where applicable
 
 Before committing, ensure:
-- `lake build` succeeds for the whole project
+- Build succeeds using `mcp__lean-lsp__lean_build` or `lake build` for the whole project
 - All files are included in the top-level module
 - All build files are updated to include new files
 
@@ -146,6 +154,10 @@ The project uses the **Plausible** framework for property-based testing to valid
 
 ### Build Commands for Tests
 
+**MCP Server (Preferred):**
+- `mcp__lean-lsp__lean_build` - Build with diagnostics and error details
+
+**Direct Lake Commands:**
 - `lake build Tests` - Build all test modules
 - `lake build Tests/PlausibleTests.lean` - Build specific test file
 - `lake build` - Build entire project including tests
@@ -199,3 +211,36 @@ example : ∀ x y : Nat, x - y = y - x := by
 
 - **Converting PDFs**: Use `pdftotext` command to convert academic papers to text format for analysis
 - **Local storage**: Store both PDF and converted text versions in `docs/` directory
+
+## Lean Development with MCP Server
+
+The Lean MCP server (`mcp__lean-lsp__*` tools) provides powerful capabilities that should be preferred over direct `lake` commands where possible:
+
+### **Core Lean Development Tools**
+- **`mcp__lean-lsp__lean_build`**: Build Lean projects and restart LSP server
+- **`mcp__lean-lsp__lean_file_contents`**: Read Lean files with line numbers
+- **`mcp__lean-lsp__lean_diagnostic_messages`**: Get detailed errors, warnings, and info messages
+
+### **Interactive Proof Development** 
+- **`mcp__lean-lsp__lean_goal`**: Check proof state at specific locations - essential for understanding proof progress
+- **`mcp__lean-lsp__lean_hover_info`**: Get documentation and type information for terms and tactics
+- **`mcp__lean-lsp__lean_completions`**: Get code completions for incomplete expressions
+- **`mcp__lean-lsp__lean_term_goal`**: Get expected types at specific locations
+
+### **Theorem and Definition Search**
+- **`mcp__lean-lsp__lean_leansearch`**: Search theorems using natural language queries
+- **`mcp__lean-lsp__lean_loogle`**: Search by type signatures, names, or subexpressions  
+- **`mcp__lean-lsp__lean_state_search`**: Find theorems based on current proof state
+- **`mcp__lean-lsp__lean_hammer_premise`**: Find relevant premises for proof goals
+
+### **Advanced Features**
+- **`mcp__lean-lsp__lean_multi_attempt`**: Test multiple proof approaches simultaneously
+- **`mcp__lean-lsp__lean_declaration_file`**: Find where symbols are declared
+
+### **Best Practices**
+- **Use MCP tools over `lake` commands** when available - they provide richer information and better error handling
+- **Leverage proof state tools** (`lean_goal`, `lean_hover_info`) frequently during proof development
+- **Search capabilities** are invaluable for discovering existing theorems and avoiding duplicate work
+- **Interactive development** with MCP tools enables rapid iteration and debugging
+
+- Before creating a commit, all linter warnings should be addressed
