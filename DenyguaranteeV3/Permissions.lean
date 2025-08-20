@@ -309,7 +309,95 @@ instance : ToString FractionDG := ⟨FractionDG.toString⟩
 -- Well-formedness preservation theorems
 /-- Addition preserves well-formedness -/
 theorem add_preserves_wf (x y : FractionDG) :
-  x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := sorry
+  x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := by
+  intro hx_wf hy_wf z h_add
+  -- Case analysis on x and y to understand how addition worked
+  cases x with
+  | empty =>
+    -- empty ⊞ y = some y, so z = y and y.wf holds
+    simp [FractionDG.add] at h_add
+    rw [←h_add]
+    exact hy_wf
+  | full =>
+    -- full ⊞ y = none (impossible case)
+    cases y with
+    | empty =>
+      simp [FractionDG.add] at h_add
+      rw [←h_add]
+      exact hx_wf
+    | full => simp [FractionDG.add] at h_add
+    | deny _ => simp [FractionDG.add] at h_add
+    | guar _ => simp [FractionDG.add] at h_add
+  | deny π₁ =>
+    cases y with
+    | empty =>
+      simp [FractionDG.add] at h_add
+      rw [←h_add]
+      exact hx_wf
+    | full => simp [FractionDG.add] at h_add
+    | deny π₂ =>
+      -- deny π₁ ⊞ deny π₂ case - need to show result is well-formed
+      simp [FractionDG.add] at h_add
+      -- h_add shows the conditional result, need to analyze cases
+      have h1_wf : 0 < π₁ ∧ π₁ < 1 := hx_wf
+      have h2_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+      -- Split on the conditions in the addition definition
+      split at h_add
+      case isTrue h_lt =>
+        -- Case: π₁ + π₂ < 1, so z = deny (π₁ + π₂)
+        injection h_add with h_eq
+        rw [←h_eq]
+        simp [FractionDG.wf]
+        constructor
+        · linarith [h1_wf.1, h2_wf.1]  -- 0 < π₁ + π₂
+        · exact h_lt  -- π₁ + π₂ < 1
+      case isFalse h_not_lt =>
+        -- Case: π₁ + π₂ ≥ 1, need to handle second conditional
+        split at h_add
+        case isTrue h_eq_one =>
+          -- Case: π₁ + π₂ = 1, so z = full
+          injection h_add with h_eq
+          rw [←h_eq]
+          trivial  -- FractionDG.full.wf is always true
+        case isFalse =>
+          -- Case: π₁ + π₂ > 1, addition returns none (impossible)
+          simp at h_add
+    | guar _ => simp [FractionDG.add] at h_add
+  | guar π₁ =>
+    cases y with
+    | empty =>
+      simp [FractionDG.add] at h_add
+      rw [←h_add]
+      exact hx_wf
+    | full => simp [FractionDG.add] at h_add
+    | deny _ => simp [FractionDG.add] at h_add
+    | guar π₂ =>
+      -- guar π₁ ⊞ guar π₂ case - symmetric to deny case
+      simp [FractionDG.add] at h_add
+      -- h_add shows the conditional result, need to analyze cases
+      have h1_wf : 0 < π₁ ∧ π₁ < 1 := hx_wf
+      have h2_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+      -- Split on the conditions in the addition definition
+      split at h_add
+      case isTrue h_lt =>
+        -- Case: π₁ + π₂ < 1, so z = guar (π₁ + π₂)
+        injection h_add with h_eq
+        rw [←h_eq]
+        simp [FractionDG.wf]
+        constructor
+        · linarith [h1_wf.1, h2_wf.1]  -- 0 < π₁ + π₂
+        · exact h_lt  -- π₁ + π₂ < 1
+      case isFalse h_not_lt =>
+        -- Case: π₁ + π₂ ≥ 1, need to handle second conditional
+        split at h_add
+        case isTrue h_eq_one =>
+          -- Case: π₁ + π₂ = 1, so z = full
+          injection h_add with h_eq
+          rw [←h_eq]
+          trivial  -- FractionDG.full.wf is always true
+        case isFalse =>
+          -- Case: π₁ + π₂ > 1, addition returns none (impossible)
+          simp at h_add
 
 /-- Inverse preserves well-formedness -/
 theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := by
