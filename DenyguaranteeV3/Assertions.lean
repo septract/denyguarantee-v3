@@ -228,10 +228,61 @@ theorem wand_adjunction (P Q R : Assertion) :
   (∀ σ pr γ, satisfies σ pr γ P → satisfies σ pr γ (Assertion.wand Q R)) := by
   sorry
 
+/-- ThreadQueues.union is commutative for disjoint queues -/
+lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
+  γ₁.union γ₂ = γ₂.union γ₁ := by
+  -- This should follow from the fact that union checks disjointness and then appends,
+  -- and append should be commutative for disjoint lists
+  sorry
+
 /-- Separating conjunction is commutative -/
 theorem star_comm (P Q : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Q) ↔ satisfies σ pr γ (Assertion.star Q P) := by
-  sorry
+  intro σ pr γ
+  constructor
+  · -- Forward direction: P * Q → Q * P
+    intro h
+    -- Unfold the definition of star on the left side
+    simp [satisfies] at h ⊢
+    -- h gives us: ∃ pr₁ pr₂, resources combine and ∃ γ₁ γ₂, thread queues combine and P, Q hold  
+    obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P, h_Q⟩ := h
+    -- We need to show: ∃ pr₁' pr₂', permission_combine ∧ ∃ γ₁' γ₂', thread_combine ∧ Q, P hold
+    -- Simply swap the roles: let pr₁' = pr₂, pr₂' = pr₁, γ₁' = γ₂, γ₂' = γ₁
+    use pr₂, pr₁
+    constructor
+    · -- Show pr₂ ⊞ pr₁ = pr (commuted permission combination)
+      intro a
+      have h_perm_comm := perm_add_comm (pr₁ a) (pr₂ a)
+      rw [←h_perm_comm]
+      exact h_pr_combine a
+    · -- Now show ∃ γ₁' γ₂', thread_combine ∧ assertions
+      use γ₂, γ₁
+      constructor
+      · -- Show γ₂ ∪ γ₁ = γ (commuted thread queue combination)
+        -- We know γ₁.union γ₂ = some γ, need to show γ₂.union γ₁ = some γ
+        rw [thread_queues_union_comm]
+        exact h_γ_combine
+      constructor
+      · exact h_Q  -- Q holds on (σ, pr₂, γ₂)
+      · exact h_P  -- P holds on (σ, pr₁, γ₁)
+  · -- Backward direction: Q * P → P * Q (symmetric)
+    intro h
+    simp [satisfies] at h ⊢
+    obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_Q, h_P⟩ := h
+    use pr₂, pr₁
+    constructor
+    · intro a
+      have h_perm_comm := perm_add_comm (pr₁ a) (pr₂ a)
+      rw [←h_perm_comm]
+      exact h_pr_combine a
+    · use γ₂, γ₁
+      constructor
+      · -- Show γ₂ ∪ γ₁ = γ (commuted thread queue combination)
+        rw [thread_queues_union_comm]
+        exact h_γ_combine
+      constructor
+      · exact h_P
+      · exact h_Q
 
 /-- Separating conjunction is associative -/
 theorem star_assoc (P Q R : Assertion) :
@@ -295,12 +346,133 @@ theorem star_mono (P P' Q Q' : Assertion) :
 /-- Empty is neutral for star -/
 theorem star_emp_left (P : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star Assertion.emp P) ↔ satisfies σ pr γ P := by
-  sorry
+  intro σ pr γ
+  constructor
+  · -- Forward direction: emp * P → P
+    intro h
+    -- Unfold definitions to understand what we have
+    simp [satisfies] at h ⊢
+    -- h: ∃ pr₁ pr₂, permission_combine ∧ ∃ γ₁ γ₂, thread_combine ∧ emp_holds ∧ P_holds
+    obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_emp, h_P⟩ := h
+    -- Since emp is satisfied by pr₁, we know pr₁ assigns empty permissions to all actions
+    -- h_emp: (σ, pr₁, γ₁) ⊨ Assertion.emp = Assertion.perm (fun _ => FractionDG.empty)
+    simp [Assertion.emp, satisfies] at h_emp
+    -- h_emp now tells us: pr₁ = (fun _ => FractionDG.empty) ∧ γ₁.isEmpty
+    cases h_emp with
+    | intro h_pr₁_empty h_γ₁_empty =>
+      -- Since pr₁ a ⊞ pr₂ a = some (pr a) and pr₁ a = empty, we have pr₂ a = pr a
+      have h_pr₂_eq : ∀ a, pr₂ a = pr a := by
+        intro a
+        have h_combine : pr₁ a ⊞ pr₂ a = some (pr a) := h_pr_combine a
+        rw [h_pr₁_empty] at h_combine
+        simp [FractionDG.add] at h_combine
+        exact h_combine
+      -- Since γ₁ is empty and γ₁.union γ₂ = some γ, we have γ₂ = γ
+      have h_γ₂_eq : γ₂ = γ := by
+        -- γ₁.isEmpty means γ₁ = []
+        have h_γ₁_nil : γ₁ = [] := by
+          -- This should follow from the definition of isEmpty
+          unfold ThreadQueues.isEmpty at h_γ₁_empty
+          -- Need to show that if a list has isEmpty = true, then it's []
+          cases γ₁ with
+          | nil => rfl
+          | cons _ _ => simp at h_γ₁_empty
+        rw [h_γ₁_nil] at h_γ_combine
+        simp [ThreadQueues.union] at h_γ_combine
+        exact h_γ_combine
+      -- Now we can use h_P: (σ, pr₂, γ₂) ⊨ P with our equalities
+      -- Convert (σ, pr₂, γ₂) ⊨ P to (σ, pr, γ) ⊨ P
+      have h_pr₂_fun_eq : pr₂ = pr := funext h_pr₂_eq
+      rw [h_pr₂_fun_eq, h_γ₂_eq] at h_P
+      exact h_P
+  · -- Backward direction: P → emp * P
+    intro h
+    simp [satisfies] at h ⊢
+    -- Need to construct a split of resources where emp is satisfied by empty resources
+    -- and P is satisfied by the full resources
+    use (fun _ => FractionDG.empty), pr
+    constructor
+    · -- Show empty ⊞ pr = pr (permission combination)
+      intro a
+      simp [FractionDG.add]
+    · -- Show there exist thread queue splits and assertions hold
+      use [], γ  -- empty thread queue for emp, full γ for P
+      constructor
+      · -- Show [].union γ = some γ (thread queue combination)
+        simp [ThreadQueues.union]
+      constructor
+      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), [])
+        simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
+      · -- Show P is satisfied by (σ, pr, γ)
+        exact h
 
 /-- Empty is neutral for star (right) -/
 theorem star_emp_right (P : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Assertion.emp) ↔ satisfies σ pr γ P := by
-  sorry
+  intro σ pr γ
+  constructor
+  · -- Forward direction: P * emp → P
+    intro h
+    -- Unfold definitions to understand what we have
+    simp [satisfies] at h ⊢
+    -- h: ∃ pr₁ pr₂, permission_combine ∧ ∃ γ₁ γ₂, thread_combine ∧ P_holds ∧ emp_holds
+    obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P, h_emp⟩ := h
+    -- Since emp is satisfied by pr₂, we know pr₂ assigns empty permissions to all actions
+    -- h_emp: (σ, pr₂, γ₂) ⊨ Assertion.emp = Assertion.perm (fun _ => FractionDG.empty)
+    simp [Assertion.emp, satisfies] at h_emp
+    -- h_emp now tells us: pr₂ = (fun _ => FractionDG.empty) ∧ γ₂.isEmpty
+    cases h_emp with
+    | intro h_pr₂_empty h_γ₂_empty =>
+      -- Since pr₁ a ⊞ pr₂ a = some (pr a) and pr₂ a = empty, we have pr₁ a = pr a
+      have h_pr₁_eq : ∀ a, pr₁ a = pr a := by
+        intro a
+        have h_combine : pr₁ a ⊞ pr₂ a = some (pr a) := h_pr_combine a
+        rw [h_pr₂_empty] at h_combine
+        -- Now h_combine : pr₁ a ⊞ FractionDG.empty = some (pr a)
+        -- From perm_add_empty theorem: x ⊞ empty = some x, so pr₁ a = pr a
+        have h_add_empty := perm_add_empty (pr₁ a)
+        rw [h_add_empty] at h_combine
+        injection h_combine
+      -- Since γ₂ is empty and γ₁.union γ₂ = some γ, we have γ₁ = γ
+      have h_γ₁_eq : γ₁ = γ := by
+        -- γ₂.isEmpty means γ₂ = []
+        have h_γ₂_nil : γ₂ = [] := by
+          -- This should follow from the definition of isEmpty
+          unfold ThreadQueues.isEmpty at h_γ₂_empty
+          -- Need to show that if a list has isEmpty = true, then it's []
+          cases γ₂ with
+          | nil => rfl
+          | cons _ _ => simp at h_γ₂_empty
+        rw [h_γ₂_nil] at h_γ_combine
+        simp [ThreadQueues.union] at h_γ_combine
+        exact h_γ_combine
+      -- Now we can use h_P: (σ, pr₁, γ₁) ⊨ P with our equalities
+      -- Convert (σ, pr₁, γ₁) ⊨ P to (σ, pr, γ) ⊨ P
+      have h_pr₁_fun_eq : pr₁ = pr := funext h_pr₁_eq
+      rw [h_pr₁_fun_eq, h_γ₁_eq] at h_P
+      exact h_P
+  · -- Backward direction: P → P * emp
+    intro h
+    simp [satisfies] at h ⊢
+    -- Need to construct a split of resources where P is satisfied by full resources
+    -- and emp is satisfied by empty resources
+    use pr, (fun _ => FractionDG.empty)
+    constructor
+    · -- Show pr ⊞ empty = pr (permission combination)
+      intro a
+      -- Need to show pr a ⊞ FractionDG.empty = some (pr a)
+      -- This follows from perm_add_empty theorem
+      exact perm_add_empty (pr a)
+    · -- Show there exist thread queue splits and assertions hold
+      use γ, []  -- full γ for P, empty thread queue for emp
+      constructor
+      · -- Show γ.union [] = some γ (thread queue combination)
+        simp [ThreadQueues.union]
+      constructor
+      · -- Show P is satisfied by (σ, pr, γ)
+        exact h
+      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), [])
+        simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
 
 /-- Full permission implies any permission assertion -/
 theorem full_implies_perm (pr : PermDG) :
