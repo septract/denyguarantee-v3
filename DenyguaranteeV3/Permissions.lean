@@ -312,7 +312,29 @@ theorem add_preserves_wf (x y : FractionDG) :
   x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := sorry
 
 /-- Inverse preserves well-formedness -/
-theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := sorry
+theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := by
+  intro h
+  cases x with
+  | empty => trivial
+  | full => trivial
+  | deny π =>
+    -- h : (deny π).wf means 0 < π ∧ π < 1
+    -- Need to prove: (deny π).inv.wf = (guar (1 - π)).wf = 0 < (1 - π) ∧ (1 - π) < 1
+    simp only [FractionDG.inv, FractionDG.wf]
+    cases h with
+    | intro h_pos h_lt =>
+      constructor
+      · linarith  -- 0 < 1 - π follows from π < 1
+      · linarith  -- 1 - π < 1 follows from 0 < π
+  | guar π =>
+    -- h : (guar π).wf means 0 < π ∧ π < 1
+    -- Need to prove: (guar π).inv.wf = (deny (1 - π)).wf = 0 < (1 - π) ∧ (1 - π) < 1
+    simp only [FractionDG.inv, FractionDG.wf]
+    cases h with
+    | intro h_pos h_lt =>
+      constructor
+      · linarith  -- 0 < 1 - π follows from π < 1
+      · linarith  -- 1 - π < 1 follows from 0 < π
 
 /-- Convert a rational to deny permission if in valid range -/
 def FractionDG.mkDeny (q : Rat) : Option FractionDG :=
