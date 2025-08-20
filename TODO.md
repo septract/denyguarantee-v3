@@ -38,15 +38,15 @@
 - [x] Define stability predicate
 - [x] Define separating conjunction properties [theorem statements with sorry]
 
-### 🔄 Stage 4: Operational Semantics
-**Status**: NOT STARTED  
-**File**: `DenyguaranteeV3/Semantics.lean` (to be created)  
-- [ ] Define local configurations and transition labels
-- [ ] Define local transition relation with fork/join effects
-- [ ] Define global thread pools and configurations
-- [ ] Define global transition system with synchronization
-- [ ] Prove basic properties (progress, preservation)
-- [ ] Define error states and error-freedom conditions
+### ✅ Stage 4: Operational Semantics
+**Status**: COMPLETED  
+**File**: `DenyguaranteeV3/Semantics.lean`  
+- [x] Define local configurations and transition labels
+- [x] Define local transition relation with fork/join effects
+- [x] Define global thread pools and configurations
+- [x] Define global transition system with synchronization
+- [x] Prove basic properties (progress, preservation) [theorem statements with sorry]
+- [x] Define error states and error-freedom conditions
 
 ### 🔄 Stage 4.5: Annotated Commands
 **Status**: NOT STARTED  
@@ -106,11 +106,11 @@
 
 ## Dependencies and Critical Path
 
-**Current Stage**: Ready to begin Stage 4 (Operational Semantics)  
+**Current Stage**: Ready to begin Stage 4.5 (Annotated Commands)  
 
 **Critical Dependencies**:
 - Stage 3 requires Stages 1-2 ✅→✅
-- Stage 4 requires Stages 1-3 ✅→✅→✅
+- Stage 4 requires Stages 1-3 ✅→✅→✅→✅
 - Stage 4.5 requires Stage 1 ✅
 - Stage 5 requires Stages 4 and 4.5
 - Stages 6-8 all require Stage 5
@@ -132,6 +132,6 @@
 - [ ] At least 5 non-trivial examples completely verified
 - [ ] Performance: all proofs check within reasonable time bounds
 
-### Current Status: 3/9 stages complete (33%)
+### Current Status: 4/9 stages complete (44%)
 
-**Next Priority**: Begin Stage 4 - Operational Semantics
+**Next Priority**: Begin Stage 4.5 - Annotated Commands
