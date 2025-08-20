@@ -1,6 +1,12 @@
 import Lean.Data.RBMap
+import Std.Data.TreeMap
 import Plausible
 import Mathlib.Tactic.Linarith
+import Mathlib.Order.Compare
+
+-- Note: String should have TransCmp instance for its compare function
+-- Let's check if it works by stating we have the instance
+variable [Std.TransCmp (compare : String → String → Ordering)]
 
 /-
 # Mathematical Foundations for Deny-Guarantee Reasoning
@@ -29,10 +35,10 @@ abbrev Vars : Type := String
 abbrev Vals : Type := Int
 
 /-- Program states map variables to values - corresponds to "States = Vars → Vals"
-    Note: We use RBMap for simplicity and to ensure unique keys. Undefined variables
+    Note: We use TreeMap for simplicity and to ensure unique keys. Undefined variables
     implicitly have value 0. This finite representation makes operations like
     single_var_diff decidable and easy to implement. -/
-abbrev States : Type := Lean.RBMap String Int compare
+abbrev States : Type := Std.TreeMap String Int compare
 
 /-- Thread identifiers - corresponds to "ThreadIDs = ℕ" in the paper -/
 abbrev ThreadIDs : Type := Nat
@@ -42,7 +48,7 @@ abbrev ThreadIDs : Type := Nat
 
 /-- Get the value of a variable in a state (returns 0 if undefined) -/
 def States.get (σ : States) (x : Vars) : Vals :=
-  σ.find? x |>.getD 0
+  σ.get? x |>.getD 0
 
 /-- Update a state at a given variable -/
 def States.update (σ : States) (x : Vars) (n : Vals) : States :=
@@ -201,30 +207,74 @@ def eval_bexpr (b : BExpr) (σ : States) : Option Bool :=
 
 -- Basic properties that should hold about our foundational definitions
 
--- Custom RBMap lemmas (missing from Lean standard library)
--- These are fundamental correctness properties for RBMap insert/find operations
+-- Custom TreeMap lemmas (missing from Lean standard library)
+-- These are fundamental correctness properties for TreeMap insert/get? operations
+--
+-- Note: The main proof strategy uses Std.TreeMap.get?_eq_getElem? and Std.TreeMap.getElem?_insert
+-- to reduce TreeMap operations to their getElem? equivalents, which have complete lemmas.
+-- The remaining work is factored into two helper lemmas:
+-- 1. transcmp_refl: Reflexivity for TransCmp comparison functions  
+-- 2. string_compare_eq_iff_eq: String comparison respects equality
 
+-- Helper lemma: reflexivity for TransCmp comparison functions
+lemma transcmp_refl {α : Type*} {cmp : α → α → Ordering} [Std.TransCmp cmp] (k : α) :
+  cmp k k = Ordering.eq := by
+  -- For any comparison function that respects equality, cmp k k should be Ordering.eq
+  -- This should follow from the TransCmp instance properties
+  sorry
+
+-- Direct statement of the fundamental TreeMap property
+theorem treemap_insert_get?_same {α β : Type*} {cmp : α → α → Ordering} [Std.TransCmp cmp]
+  (m : Std.TreeMap α β cmp) (k : α) (v : β) :
+  (m.insert k v).get? k = some v := by
+  -- Use the composition of get?_eq_getElem? and getElem?_insert
+  rw [Std.TreeMap.get?_eq_getElem?]
+  rw [Std.TreeMap.getElem?_insert]
+  -- This gives us: if cmp k k = Ordering.eq then some v else m[k]?
+  -- Use our reflexivity lemma
+  rw [if_pos (transcmp_refl k)]
+
+-- Note: This theorem name references "rbmap" but we're actually using TreeMap now
+-- This is a legacy name from the migration from RBMap to TreeMap
 theorem rbmap_find_insert (σ : States) (x : Vars) (n : Vals) :
-  (σ.insert x n).find? x = some n := by
-  -- This theorem should be provable from the RBNode structure, but for now
-  -- we'll provide a reasonable implementation that can be proven later
+  (σ.insert x n).get? x = some n := by
+  -- This is just a specific instance of treemap_insert_get?_same
+  exact treemap_insert_get?_same σ x n
+
+-- Helper lemma: String comparison respects equality
+lemma string_compare_eq_iff_eq (x y : String) :
+  compare x y = Ordering.eq ↔ x = y := by
+  -- For String's compare function, compare x y = Ordering.eq iff x = y
+  -- This should be provable from String's comparison properties
   sorry
 
+-- Note: This theorem name references "rbmap" but we're actually using TreeMap now  
+-- This is a legacy name from the migration from RBMap to TreeMap
 theorem rbmap_find_insert_ne (σ : States) (x y : Vars) (n : Vals) (h : x ≠ y) :
-  (σ.insert x n).find? y = σ.find? y := by
+  (σ.insert x n).get? y = σ.get? y := by
   -- When inserting at key x, finding a different key y should return the original value
-  sorry
+  rw [Std.TreeMap.get?_eq_getElem?]
+  rw [Std.TreeMap.getElem?_insert]
+  -- This gives us: if cmp x y = Ordering.eq then some n else σ[y]?
+  -- We need to prove that cmp x y ≠ Ordering.eq because x ≠ y
+  have h_neq : compare x y ≠ Ordering.eq := by
+    -- Use our helper lemma and contrapositive
+    intro h_eq
+    have : x = y := (string_compare_eq_iff_eq x y).mp h_eq
+    exact h this
+  rw [if_neg h_neq]
+  rw [← Std.TreeMap.get?_eq_getElem?]
 
 /-- State update and retrieval are consistent -/
 theorem state_update_get (σ : States) (x : Vars) (n : Vals) :
   (σ[x ↦ n]).get x = n := by
   -- Unfold our custom definitions
   unfold States.get States.update
-  -- This reduces to: (σ.insert x n).find? x |>.getD 0 = n
+  -- This reduces to: (σ.insert x n).get? x |>.getD 0 = n
   -- We need to show that after inserting (x, n), finding x returns some n
   -- which means (some n).getD 0 = n, which simplifies to n = n
-  have h : (σ.insert x n).find? x = some n := by
-    -- Use our custom lemma that captures the fundamental RBMap property
+  have h : (σ.insert x n).get? x = some n := by
+    -- Use our custom lemma that captures the fundamental TreeMap property
     exact rbmap_find_insert σ x n
   rw [h]
   simp
@@ -234,8 +284,8 @@ theorem state_update_other (σ : States) (x y : Vars) (n : Vals) (h : x ≠ y) :
   (σ[x ↦ n]).get y = σ.get y := by
   -- Should follow from the property that updating x doesn't affect y when x ≠ y
   unfold States.get States.update
-  -- Need to show: (σ.insert x n).find? y |>.getD 0 = σ.find? y |>.getD 0
-  have h_eq : (σ.insert x n).find? y = σ.find? y := rbmap_find_insert_ne σ x y n h
+  -- Need to show: (σ.insert x n).get? y |>.getD 0 = σ.get? y |>.getD 0
+  have h_eq : (σ.insert x n).get? y = σ.get? y := rbmap_find_insert_ne σ x y n h
   rw [h_eq]
 
 
@@ -282,13 +332,13 @@ instance : SampleableExt VarName :=
 
 /-- Shrinkable instance for States -/
 instance : Shrinkable States where
-  shrink _ := [Lean.RBMap.empty]  -- Simplest shrink: empty map
+  shrink _ := [Std.TreeMap.empty]  -- Simplest shrink: empty map
 
-/-- Generate a States (RBMap) for testing -/
+/-- Generate a States (TreeMap) for testing -/
 instance : SampleableExt States := SampleableExt.mkSelfContained do
   -- Generate a small map with a few key-value pairs using uniform VarName sampling
   let numPairs ← Gen.elements [0, 1, 2, 3] (by decide)
-  let mut result : States := Lean.RBMap.empty
+  let mut result : States := Std.TreeMap.empty
   for _ in List.range numPairs do
     let varName ← SampleableExt.interpSample VarName
     let value ← SampleableExt.interpSample Int
