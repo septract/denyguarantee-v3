@@ -6,12 +6,19 @@ This document analyzes all incomplete theorems (marked with `sorry`) in the deny
 
 ## Summary
 
-Total incomplete theorems: 23
-- Foundation.lean: 2
-- Permissions.lean: 5  
+**UPDATED 2025-08-21 after completing perm_add_cancel:**
+
+Total incomplete theorems: 21 (down from 23)
+- Foundation.lean: 0 ✅ (both RBMap theorems completed)
+- Permissions.lean: 3 ✅ (perm_add_cancel completed)
 - Assertions.lean: 8
-- Semantics.lean: 6
+- Semantics.lean: 7 (includes definition sorries)
 - AnnotatedSyntax.lean: 2 (commented out)
+
+**Recent Progress:**
+- ✅ `rbmap_find_insert` - COMPLETED with proven String comparison properties
+- ✅ `rbmap_find_insert_ne` - COMPLETED, enables state operations
+- ✅ `perm_add_cancel` - COMPLETED, foundational permission algebra cancellation property
 
 ## Difficulty Classification
 
@@ -29,29 +36,21 @@ These require substantial mathematical insight, potentially new proof techniques
 
 ---
 
-## EASY DIFFICULTY (4 theorems)
+## EASY DIFFICULTY (2 remaining theorems)
 
-### 1. **Foundation.lean:211** - `rbmap_find_insert`
+### ✅ 1. **Foundation.lean:240** - `rbmap_find_insert` - COMPLETED
 ```lean
 theorem rbmap_find_insert (σ : States) (x : Vars) (n : Vals) :
-  (σ.insert x n).find? x = some n
+  (σ.insert x n).get? x = some n
 ```
-**Difficulty**: EASY (1-2 hours)
-**Description**: Basic RBMap insertion/lookup property
-**Strategy**: Either find the correct Lean stdlib theorem or prove via RBMap internal structure
-**Dependencies**: Understanding of Lean.RBMap API
-**Priority**: HIGH (needed for state operations)
+**Status**: ✅ COMPLETED - Uses proven String comparison properties and TreeMap theorems
 
-### 2. **Foundation.lean:216** - `rbmap_find_insert_ne` 
+### ✅ 2. **Foundation.lean:248** - `rbmap_find_insert_ne` - COMPLETED
 ```lean
 theorem rbmap_find_insert_ne (σ : States) (x y : Vars) (n : Vals) (h : x ≠ y) :
-  (σ.insert x n).find? y = σ.find? y
+  (σ.insert x n).get? y = σ.get? y
 ```
-**Difficulty**: EASY (1-2 hours)  
-**Description**: RBMap insertion preserves other keys
-**Strategy**: Similar to above, use RBMap properties
-**Dependencies**: `rbmap_find_insert`
-**Priority**: HIGH (needed for state operations)
+**Status**: ✅ COMPLETED - Enables state operations foundation
 
 ### 3. **AnnotatedSyntax.lean:86** - `AStmt.erase_preserves_wf` (commented)
 ```lean
@@ -76,19 +75,15 @@ instance : DecidableEq AStmt
 
 ---
 
-## MEDIUM DIFFICULTY (8 theorems)
+## MEDIUM DIFFICULTY (7 remaining theorems)
 
-### 5. **Permissions.lean:204,208** - `perm_add_cancel` (deny/guar cases)
+### ✅ 5. **Permissions.lean:156-480** - `perm_add_cancel` - COMPLETED
 ```lean
 theorem perm_add_cancel (x y z : FractionDG) :
   x.wf → y.wf → z.wf →
   ∀ (w : FractionDG), x ⊞ z = some w → y ⊞ z = some w → x = y
 ```
-**Difficulty**: MEDIUM (4-6 hours)
-**Description**: Left cancellation property for permission addition
-**Strategy**: Case analysis on z (empty/full/deny/guar), use arithmetic properties
-**Dependencies**: Permission addition properties, rational arithmetic
-**Priority**: MEDIUM (foundational algebra property)
+**Status**: ✅ COMPLETED - Left cancellation property for permission addition with exhaustive case analysis
 
 ### 6. **Assertions.lean:236** - `thread_queues_union_comm`
 ```lean
@@ -309,14 +304,14 @@ def deadlock_free (config : GlobalConfig) : Prop := sorry
 
 ## Recommended Implementation Order
 
-### Phase 1: Infrastructure (EASY - 1-2 weeks)
-1. `rbmap_find_insert` and `rbmap_find_insert_ne` - Enable state operations
-2. Complete RBMap integration
+### ✅ Phase 1: Infrastructure (EASY - COMPLETED)
+1. ✅ `rbmap_find_insert` and `rbmap_find_insert_ne` - COMPLETED, state operations enabled
+2. ✅ TreeMap integration complete (migrated from deprecated RBMap)
 3. Optional: DecidableEq instances if needed
 
 ### Phase 2: Core Algebra (MEDIUM-HARD - 3-4 weeks)  
-1. `perm_add_cancel` (finish the partial proof)
-2. `thread_queues_union_comm` 
+1. ✅ `perm_add_cancel` - COMPLETED (cancellation property)
+2. `thread_queues_union_comm` - **NEXT TARGET**
 3. `star_assoc` - Core separation logic
 4. `perm_add_assoc` - Most complex algebraic property
 

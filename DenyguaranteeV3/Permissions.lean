@@ -193,19 +193,291 @@ theorem perm_add_cancel (x y z : FractionDG) :
       simp [FractionDG.add] at Hx
   | deny π =>
     -- When z = deny π, we know 0 < π < 1 from hz_wf
-    -- Detailed proof strategy available in: notes/perm_add_cancel_proof_strategy_2025-08-04.md
-    -- Key insight: Addition rules are restrictive enough that knowing x ⊞ z = w and y ⊞ z = w
-    -- forces x = y through exhaustive case analysis and arithmetic cancellation
-    -- Main subcases:
-    -- 1. x = empty → y must be empty (only way to get same result)
-    -- 2. x = full → contradiction (full ⊞ deny π = none)
-    -- 3. x = deny π₁ → y must be deny π₂ with same sum (π₁ + π = π₂ + π → π₁ = π₂)
-    -- 4. x = guar π₁ → contradiction (guar ⊞ deny = none)
-    sorry
+    -- Need to show x = y given x ⊞ deny π = some w and y ⊞ deny π = some w
+    have π_wf : 0 < π ∧ π < 1 := hz_wf
+    
+    -- Case analysis on x
+    cases x with
+    | empty =>
+      -- x = empty, so empty ⊞ deny π = some (deny π) = some w
+      simp [FractionDG.add] at Hx
+      -- Now case analysis on y
+      cases y with
+      | empty => rfl  -- both empty
+      | full =>
+        -- full ⊞ deny π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | deny π₂ =>
+        -- deny π₂ ⊞ deny π could give some result, but not the same as empty ⊞ deny π
+        simp [FractionDG.add] at Hy
+        -- From Hx: w = deny π, from Hy: w comes from deny π₂ ⊞ deny π
+        rw [← Hx] at Hy
+        -- We need deny π₂ ⊞ deny π = some (deny π), which means π₂ + π < 1 and π₂ + π = π
+        -- This implies π₂ = 0, but π₂ > 0 from hy_wf, contradiction
+        have π₂_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+        split at Hy
+        case isTrue h_sum_lt =>
+          -- Case: π₂ + π < 1, so result is deny (π₂ + π)
+          injection Hy with hy_eq
+          -- We have deny π = deny (π₂ + π), so π = π₂ + π, so π₂ = 0
+          -- But π₂ > 0 from well-formedness, contradiction
+          have : π₂ + π = π := by injection hy_eq
+          have : π₂ = 0 := by linarith
+          linarith [π₂_wf.1]
+        case isFalse h_not_lt =>
+          split at Hy
+          case isTrue h_eq_one =>
+            -- Case: π₂ + π = 1, so result is full
+            injection Hy with hy_eq
+            -- We have deny π = full, which is impossible
+            simp at hy_eq
+          case isFalse =>
+            -- Case: π₂ + π > 1, addition returns none
+            simp at Hy
+      | guar π₂ =>
+        -- guar π₂ ⊞ deny π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+    | full =>
+      -- full ⊞ deny π = none, contradicts Hx
+      simp [FractionDG.add] at Hx
+    | deny π₁ =>
+      -- deny π₁ ⊞ deny π case - this is the interesting algebraic case
+      simp [FractionDG.add] at Hx
+      have π₁_wf : 0 < π₁ ∧ π₁ < 1 := hx_wf
+      
+      -- Case analysis on y
+      cases y with
+      | empty =>
+        -- empty ⊞ deny π = some (deny π), but x ⊞ deny π gave a different result
+        simp [FractionDG.add] at Hy
+        rw [← Hy] at Hx
+        -- From Hx, we have w from deny π₁ ⊞ deny π computation
+        -- From Hy, we have w = deny π
+        -- Need to show these are equal and derive contradiction unless π₁ = 0
+        split at Hx
+        case isTrue h_sum_lt =>
+          injection Hx with hx_eq
+          have : π₁ + π = π := by injection hx_eq
+          have : π₁ = 0 := by linarith
+          linarith [π₁_wf.1]
+        case isFalse h_not_lt =>
+          split at Hx
+          case isTrue h_eq_one =>
+            injection Hx with hx_eq
+            simp at hx_eq
+          case isFalse =>
+            simp at Hx
+      | full =>
+        -- full ⊞ deny π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | deny π₂ =>
+        -- deny π₂ ⊞ deny π case - both x and y have deny structure
+        simp [FractionDG.add] at Hy
+        have π₂_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+        
+        -- Both additions must succeed and give the same result
+        split at Hx <;> split at Hy
+        case isTrue.isTrue h1_lt h2_lt =>
+          -- Both π₁ + π < 1 and π₂ + π < 1, results are deny (π₁ + π) and deny (π₂ + π)
+          injection Hx with hx_eq
+          injection Hy with hy_eq
+          -- deny (π₁ + π) = deny (π₂ + π), so π₁ + π = π₂ + π, so π₁ = π₂
+          have h_eq_sums : π₁ + π = π₂ + π := by
+            have : FractionDG.deny (π₁ + π) = FractionDG.deny (π₂ + π) := by
+              rw [hx_eq, hy_eq]
+            injection this
+          have : π₁ = π₂ := by linarith [h_eq_sums]
+          rw [this]
+        case isTrue.isFalse h1_lt h2_not_lt =>
+          split at Hy
+          case isTrue h2_eq_one =>
+            -- π₁ + π < 1 but π₂ + π = 1: results are deny (π₁ + π) and full
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- We have deny (π₁ + π) = full, which is impossible
+            have : FractionDG.deny (π₁ + π) = FractionDG.full := by
+              rw [hx_eq, hy_eq]
+            simp at this
+          case isFalse =>
+            simp at Hy
+        case isFalse.isTrue h1_not_lt h2_lt =>
+          split at Hx
+          case isTrue h1_eq_one =>
+            -- π₁ + π = 1 but π₂ + π < 1: results are full and deny (π₂ + π)
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- We have full = deny (π₂ + π), which is impossible
+            have : FractionDG.full = FractionDG.deny (π₂ + π) := by
+              rw [hx_eq, hy_eq]
+            simp at this
+          case isFalse =>
+            simp at Hx
+        case isFalse.isFalse h1_not_lt h2_not_lt =>
+          split at Hx <;> split at Hy
+          case isTrue.isTrue h1_eq_one h2_eq_one =>
+            -- Both π₁ + π = 1 and π₂ + π = 1, both results are full
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- full = full, so we need π₁ = π₂, which follows from π₁ + π = π₂ + π = 1
+            have : π₁ + π = 1 := h1_eq_one
+            have : π₂ + π = 1 := h2_eq_one
+            have : π₁ = π₂ := by linarith
+            rw [this]
+          case isTrue.isFalse h1_eq_one h2_gt_one =>
+            simp at Hy
+          case isFalse.isTrue h1_gt_one h2_eq_one =>
+            simp at Hx
+          case isFalse.isFalse h1_gt_one h2_gt_one =>
+            simp at Hx
+      | guar π₂ =>
+        -- guar π₂ ⊞ deny π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+    | guar π₁ =>
+      -- guar π₁ ⊞ deny π = none, contradicts Hx
+      simp [FractionDG.add] at Hx
   | guar π =>
     -- When z = guar π, symmetric to deny case - same structure with guar/deny swapped
-    -- See proof strategy note for detailed analysis
-    sorry
+    have π_wf : 0 < π ∧ π < 1 := hz_wf
+    
+    -- Case analysis on x
+    cases x with
+    | empty =>
+      -- x = empty, so empty ⊞ guar π = some (guar π) = some w
+      simp [FractionDG.add] at Hx
+      -- Now case analysis on y
+      cases y with
+      | empty => rfl  -- both empty
+      | full =>
+        -- full ⊞ guar π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | deny π₂ =>
+        -- deny π₂ ⊞ guar π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | guar π₂ =>
+        -- guar π₂ ⊞ guar π could give some result, but not the same as empty ⊞ guar π
+        simp [FractionDG.add] at Hy
+        -- From Hx: w = guar π, from Hy: w comes from guar π₂ ⊞ guar π
+        rw [← Hx] at Hy
+        -- We need guar π₂ ⊞ guar π = some (guar π), which means π₂ + π < 1 and π₂ + π = π
+        -- This implies π₂ = 0, but π₂ > 0 from hy_wf, contradiction
+        have π₂_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+        split at Hy
+        case isTrue h_sum_lt =>
+          -- Case: π₂ + π < 1, so result is guar (π₂ + π)
+          injection Hy with hy_eq
+          -- We have guar π = guar (π₂ + π), so π = π₂ + π, so π₂ = 0
+          -- But π₂ > 0 from well-formedness, contradiction
+          have : π₂ + π = π := by injection hy_eq
+          have : π₂ = 0 := by linarith
+          linarith [π₂_wf.1]
+        case isFalse h_not_lt =>
+          split at Hy
+          case isTrue h_eq_one =>
+            -- Case: π₂ + π = 1, so result is full
+            injection Hy with hy_eq
+            -- We have guar π = full, which is impossible
+            simp at hy_eq
+          case isFalse =>
+            -- Case: π₂ + π > 1, addition returns none
+            simp at Hy
+    | full =>
+      -- full ⊞ guar π = none, contradicts Hx
+      simp [FractionDG.add] at Hx
+    | deny π₁ =>
+      -- deny π₁ ⊞ guar π = none, contradicts Hx
+      simp [FractionDG.add] at Hx
+    | guar π₁ =>
+      -- guar π₁ ⊞ guar π case - this is the interesting algebraic case
+      simp [FractionDG.add] at Hx
+      have π₁_wf : 0 < π₁ ∧ π₁ < 1 := hx_wf
+      
+      -- Case analysis on y
+      cases y with
+      | empty =>
+        -- empty ⊞ guar π = some (guar π), but x ⊞ guar π gave a different result
+        simp [FractionDG.add] at Hy
+        rw [← Hy] at Hx
+        -- From Hx, we have w from guar π₁ ⊞ guar π computation
+        -- From Hy, we have w = guar π
+        -- Need to show these are equal and derive contradiction unless π₁ = 0
+        split at Hx
+        case isTrue h_sum_lt =>
+          injection Hx with hx_eq
+          have : π₁ + π = π := by injection hx_eq
+          have : π₁ = 0 := by linarith
+          linarith [π₁_wf.1]
+        case isFalse h_not_lt =>
+          split at Hx
+          case isTrue h_eq_one =>
+            injection Hx with hx_eq
+            simp at hx_eq
+          case isFalse =>
+            simp at Hx
+      | full =>
+        -- full ⊞ guar π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | deny π₂ =>
+        -- deny π₂ ⊞ guar π = none, contradicts Hy
+        simp [FractionDG.add] at Hy
+      | guar π₂ =>
+        -- guar π₂ ⊞ guar π case - both x and y have guar structure
+        simp [FractionDG.add] at Hy
+        have π₂_wf : 0 < π₂ ∧ π₂ < 1 := hy_wf
+        
+        -- Both additions must succeed and give the same result
+        split at Hx <;> split at Hy
+        case isTrue.isTrue h1_lt h2_lt =>
+          -- Both π₁ + π < 1 and π₂ + π < 1, results are guar (π₁ + π) and guar (π₂ + π)
+          injection Hx with hx_eq
+          injection Hy with hy_eq
+          -- guar (π₁ + π) = guar (π₂ + π), so π₁ + π = π₂ + π, so π₁ = π₂
+          have h_eq_sums : π₁ + π = π₂ + π := by
+            have : FractionDG.guar (π₁ + π) = FractionDG.guar (π₂ + π) := by
+              rw [hx_eq, hy_eq]
+            injection this
+          have : π₁ = π₂ := by linarith [h_eq_sums]
+          rw [this]
+        case isTrue.isFalse h1_lt h2_not_lt =>
+          split at Hy
+          case isTrue h2_eq_one =>
+            -- π₁ + π < 1 but π₂ + π = 1: results are guar (π₁ + π) and full
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- We have guar (π₁ + π) = full, which is impossible
+            have : FractionDG.guar (π₁ + π) = FractionDG.full := by
+              rw [hx_eq, hy_eq]
+            simp at this
+          case isFalse =>
+            simp at Hy
+        case isFalse.isTrue h1_not_lt h2_lt =>
+          split at Hx
+          case isTrue h1_eq_one =>
+            -- π₁ + π = 1 but π₂ + π < 1: results are full and guar (π₂ + π)
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- We have full = guar (π₂ + π), which is impossible
+            have : FractionDG.full = FractionDG.guar (π₂ + π) := by
+              rw [hx_eq, hy_eq]
+            simp at this
+          case isFalse =>
+            simp at Hx
+        case isFalse.isFalse h1_not_lt h2_not_lt =>
+          split at Hx <;> split at Hy
+          case isTrue.isTrue h1_eq_one h2_eq_one =>
+            -- Both π₁ + π = 1 and π₂ + π = 1, both results are full
+            injection Hx with hx_eq
+            injection Hy with hy_eq
+            -- full = full, so we need π₁ = π₂, which follows from π₁ + π = π₂ + π = 1
+            have : π₁ + π = 1 := h1_eq_one
+            have : π₂ + π = 1 := h2_eq_one
+            have : π₁ = π₂ := by linarith
+            rw [this]
+          case isTrue.isFalse h1_eq_one h2_gt_one =>
+            simp at Hy
+          case isFalse.isTrue h1_gt_one h2_eq_one =>
+            simp at Hx
+          case isFalse.isFalse h1_gt_one h2_gt_one =>
+            simp at Hx
 
 /-- Inverse property -/
 theorem perm_inv_involutive (x : FractionDG) : x.inv.inv = x := by
