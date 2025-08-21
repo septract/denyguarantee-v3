@@ -244,3 +244,4 @@ The Lean MCP server (`mcp__lean-lsp__*` tools) provides powerful capabilities th
 - **Interactive development** with MCP tools enables rapid iteration and debugging
 
 - Before creating a commit, all linter warnings should be addressed
+- Never under any circumstances introduce unchecked assumptions by any means other than through 'sorry' on proofs. This is high priority

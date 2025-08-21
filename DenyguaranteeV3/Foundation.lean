@@ -3,10 +3,21 @@ import Std.Data.TreeMap
 import Plausible
 import Mathlib.Tactic.Linarith
 import Mathlib.Order.Compare
+import Mathlib.Data.String.Basic
 
--- Note: String should have TransCmp instance for its compare function
--- Let's check if it works by stating we have the instance
-variable [Std.TransCmp (compare : String → String → Ordering)]
+-- Minimal proven properties for String comparison (no unchecked assumptions)
+-- These replace the previous unchecked TransCmp assumption with actual proofs
+
+-- Property 1: Reflexivity - compare is reflexive for Strings
+lemma string_compare_refl (x : String) : compare x x = Ordering.eq := by
+  -- Use the fact that String has LinearOrder instance, which provides this property
+  exact compare_eq_iff_eq.mpr rfl
+
+-- Property 2: Injectivity - String comparison respects equality  
+lemma string_compare_eq_iff_eq (x y : String) :
+  compare x y = Ordering.eq ↔ x = y := 
+  -- This is exactly the theorem provided by LinearOrder
+  compare_eq_iff_eq
 
 /-
 # Mathematical Foundations for Deny-Guarantee Reasoning
@@ -207,46 +218,30 @@ def eval_bexpr (b : BExpr) (σ : States) : Option Bool :=
 
 -- Basic properties that should hold about our foundational definitions
 
--- Custom TreeMap lemmas (missing from Lean standard library)
+-- Custom TreeMap lemmas for String keys (using proven properties)
 -- These are fundamental correctness properties for TreeMap insert/get? operations
 --
 -- Note: The main proof strategy uses Std.TreeMap.get?_eq_getElem? and Std.TreeMap.getElem?_insert
 -- to reduce TreeMap operations to their getElem? equivalents, which have complete lemmas.
--- The remaining work is factored into two helper lemmas:
--- 1. transcmp_refl: Reflexivity for TransCmp comparison functions  
--- 2. string_compare_eq_iff_eq: String comparison respects equality
+-- We use our proven String comparison properties instead of unchecked assumptions.
 
--- Helper lemma: reflexivity for TransCmp comparison functions
-lemma transcmp_refl {α : Type*} {cmp : α → α → Ordering} [Std.TransCmp cmp] (k : α) :
-  cmp k k = Ordering.eq := by
-  -- For any comparison function that respects equality, cmp k k should be Ordering.eq
-  -- This should follow from the TransCmp instance properties
-  sorry
-
--- Direct statement of the fundamental TreeMap property
-theorem treemap_insert_get?_same {α β : Type*} {cmp : α → α → Ordering} [Std.TransCmp cmp]
-  (m : Std.TreeMap α β cmp) (k : α) (v : β) :
+-- String-specific TreeMap insertion correctness
+theorem string_treemap_insert_get?_same (m : Std.TreeMap String Int compare) (k : String) (v : Int) :
   (m.insert k v).get? k = some v := by
   -- Use the composition of get?_eq_getElem? and getElem?_insert
   rw [Std.TreeMap.get?_eq_getElem?]
   rw [Std.TreeMap.getElem?_insert]
-  -- This gives us: if cmp k k = Ordering.eq then some v else m[k]?
-  -- Use our reflexivity lemma
-  rw [if_pos (transcmp_refl k)]
+  -- This gives us: if compare k k = Ordering.eq then some v else m[k]?
+  -- Use our proven reflexivity lemma for Strings
+  rw [if_pos (string_compare_refl k)]
 
 -- Note: This theorem name references "rbmap" but we're actually using TreeMap now
 -- This is a legacy name from the migration from RBMap to TreeMap
 theorem rbmap_find_insert (σ : States) (x : Vars) (n : Vals) :
   (σ.insert x n).get? x = some n := by
-  -- This is just a specific instance of treemap_insert_get?_same
-  exact treemap_insert_get?_same σ x n
+  -- This is just a specific instance of our String-specific TreeMap theorem
+  exact string_treemap_insert_get?_same σ x n
 
--- Helper lemma: String comparison respects equality
-lemma string_compare_eq_iff_eq (x y : String) :
-  compare x y = Ordering.eq ↔ x = y := by
-  -- For String's compare function, compare x y = Ordering.eq iff x = y
-  -- This should be provable from String's comparison properties
-  sorry
 
 -- Note: This theorem name references "rbmap" but we're actually using TreeMap now  
 -- This is a legacy name from the migration from RBMap to TreeMap
