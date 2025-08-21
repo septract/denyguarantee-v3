@@ -351,8 +351,11 @@ theorem star_mono (P P' Q Q' : Assertion) :
 -- Missing Mathlib Lemmas (should be contributed upstream)
 
 /-- If a Finmap has empty keys, then it is the empty map -/
-lemma finmap_keys_empty_iff_empty {α : Type*} {β : α → Type*} (s : Finmap β) :
+lemma finmap_keys_empty_iff_empty {α : Type*} {β : α → Type*} [DecidableEq α] (s : Finmap β) :
   s.keys = Finset.empty → s = ∅ := by
+  -- This is a missing lemma in Mathlib that should be straightforward:
+  -- A finite map with no keys must be the empty map
+  -- TODO: Contribute this to Mathlib or find the existing equivalent
   sorry
 
 -- Additional Useful Lemmas
@@ -391,13 +394,12 @@ theorem star_emp_left (P : Assertion) :
           exact finmap_keys_empty_iff_empty γ₁ h_γ₁_empty
         rw [h_γ₁_empty_finmap] at h_γ_combine
         simp [ThreadQueues.union, Finmap.disjoint_empty] at h_γ_combine
-        -- h_γ_combine.2 : ∅ ∪ γ₂ = γ, we need γ₂ = γ
-        -- Use the fact that ∅ ∪ γ = γ
-        have h_empty_union : ∅ ∪ γ₂ = γ₂ := by
+        -- h_γ_combine : Finmap.union ∅ γ₂ = γ, we need γ₂ = γ
+        -- Use the fact that Finmap.union ∅ γ₂ = γ₂
+        have h_empty_union : Finmap.union ∅ γ₂ = γ₂ := by
           exact Finmap.empty_union
-        -- rw [h_empty_union] at h_γ_combine
-        -- exact h_γ_combine.2
-        sorry
+        rw [h_empty_union] at h_γ_combine
+        exact h_γ_combine
       -- Now we can use h_P: (σ, pr₂, γ₂) ⊨ P with our equalities
       -- Convert (σ, pr₂, γ₂) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₂_fun_eq : pr₂ = pr := funext h_pr₂_eq
@@ -466,13 +468,12 @@ theorem star_emp_right (P : Assertion) :
           exact finmap_keys_empty_iff_empty γ₂ h_γ₂_empty
         rw [h_γ₂_empty_finmap] at h_γ_combine
         simp [ThreadQueues.union, Finmap.disjoint_empty] at h_γ_combine
-        -- h_γ_combine.2 : γ₁ ∪ ∅ = γ, we need γ₁ = γ
-        -- Use the fact that γ ∪ ∅ = γ
-        have h_union_empty : γ₁ ∪ ∅ = γ₁ := by
+        -- After simp: h_γ_combine : Finmap.Disjoint γ₁ ∅ ∧ Finmap.union γ₁ ∅ = γ
+        -- We need γ₁ = γ from the second component
+        have h_union_empty : Finmap.union γ₁ ∅ = γ₁ := by
           exact Finmap.union_empty
-        -- rw [h_union_empty] at h_γ_combine
-        -- exact h_γ_combine.2
-        sorry
+        rw [h_union_empty] at h_γ_combine
+        exact h_γ_combine.2
       -- Now we can use h_P: (σ, pr₁, γ₁) ⊨ P with our equalities
       -- Convert (σ, pr₁, γ₁) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₁_fun_eq : pr₁ = pr := funext h_pr₁_eq
