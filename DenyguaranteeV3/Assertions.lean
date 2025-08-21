@@ -319,14 +319,14 @@ instance : ToString Assertion := ⟨Assertion.toString⟩
 instance : Repr Assertion where
   reprPrec a _ := Assertion.toString a
 
--- TODO: Repr instance for ThreadQueues temporarily disabled due to compilation issues
--- Would show internal structure: [(threadId, assertion), ...] for better test coverage analysis
--- noncomputable instance : Repr ThreadQueues where
---   reprPrec γ _ :=
---     let pairs := (Finmap.entries γ).toList.map (fun p =>
---       s!"({p.1}, {reprStr p.2})")
---     let content := String.intercalate ", " pairs
---     s!"[{content}]"
+-- Repr instance for ThreadQueues (now that Assertion Repr is available)
+-- Shows internal structure: [(threadId, assertion), ...] for better test coverage analysis
+noncomputable instance : Repr ThreadQueues where
+  reprPrec γ _ :=
+    let pairs := (Finmap.entries γ).toList.map (fun p =>
+      s!"({p.1}, {reprStr p.2})")
+    let content := String.intercalate ", " pairs
+    s!"[{content}]"
 
 -- Well-formedness for Thread Queues
 /-- Thread queues are well-formed by definition with Finmap -/
@@ -596,14 +596,14 @@ instance : SampleableExt Assertion := SampleableExt.mkSelfContained do
 instance : Shrinkable ThreadQueues where
   shrink γ := [ThreadQueues.empty]
 
--- /-- Enhanced ThreadQueues generator -/
--- noncomputable instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
---   -- TODO: Hard-coded limit [0,2] for number of threads may not adequately test
---   -- concurrent scenarios with higher thread counts
---   let numThreads ← Gen.choose Nat 0 2 (by omega)
---   let mut result : ThreadQueues := ThreadQueues.empty
---   for i in List.range numThreads.val do
---     let threadId ← SampleableExt.interpSample ThreadIDs
---     let assertion ← genAtomicAssertion  -- Use atomic assertions to avoid infinite recursion
---     result := ThreadQueues.update result threadId assertion
---   return result
+/-- Enhanced ThreadQueues generator -/
+noncomputable instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
+  -- TODO: Hard-coded limit [0,2] for number of threads may not adequately test
+  -- concurrent scenarios with higher thread counts
+  let numThreads ← Gen.choose Nat 0 2 (by omega)
+  let mut result : ThreadQueues := ThreadQueues.empty
+  for i in List.range numThreads.val do
+    let threadId ← SampleableExt.interpSample ThreadIDs
+    let assertion ← genAtomicAssertion  -- Use atomic assertions to avoid infinite recursion
+    result := ThreadQueues.update result threadId assertion
+  return result

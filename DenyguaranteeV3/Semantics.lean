@@ -31,7 +31,9 @@ structure LocalConfig where
   state : States              -- Current program state
   permission : PermDG         -- Permission token held by thread
   queue : ThreadQueues        -- Thread queue for join operations
-  deriving Repr
+
+noncomputable instance : Repr LocalConfig where
+  reprPrec cfg _ := s!"⟨{reprStr cfg.command}, {reprStr cfg.state}, {reprStr cfg.permission}, {reprStr cfg.queue}⟩"
 
 -- Transition Labels for Observable Effects
 -- Paper: "Label = tau | fork(t,C,pr,γ) | join(t,pr,γ)" (tech report, page 15)
@@ -42,7 +44,13 @@ inductive Label where
   | fork : ThreadIDs → AStmt → PermDG → ThreadQueues → Label -- Fork operation: fork(t,C,pr,γ)  
   | join : ThreadIDs → PermDG → ThreadQueues → Label         -- Join operation: join(t,pr,γ)
   | abort : Label                                             -- Abort/error transition
-  deriving Repr
+
+noncomputable instance : Repr Label where
+  reprPrec 
+    | Label.tau, _ => "tau"
+    | Label.fork t c pr γ, _ => s!"fork({reprStr t}, {reprStr c}, {reprStr pr}, {reprStr γ})"
+    | Label.join t pr γ, _ => s!"join({reprStr t}, {reprStr pr}, {reprStr γ})"
+    | Label.abort, _ => "abort"
 
 -- Local Transition Relation
 -- Paper: "⟨C, σ, pr, γ⟩ --l--> ⟨C', σ', pr', γ'⟩" (tech report, page 15)
@@ -231,7 +239,9 @@ instance : Repr GlobalThreadPool where
 structure GlobalConfig where
   state : States                    -- Shared program state
   pool : GlobalThreadPool          -- Thread pool
-  deriving Repr
+
+noncomputable instance : Repr GlobalConfig where
+  reprPrec cfg _ := s!"⟨{reprStr cfg.state}, {reprStr cfg.pool}⟩"
 
 -- Environment step relation
 -- Paper: "(σ, σ') ∈ pr.R for all threads ⟹ (σ, δ) =⇒ (σ', δ)"
@@ -247,7 +257,11 @@ def environment_step (s s' : States) (d d' : GlobalThreadPool) : Prop :=
 inductive GlobalConfigOrAbort where
   | config : GlobalConfig → GlobalConfigOrAbort
   | abort : GlobalConfigOrAbort
-  deriving Repr
+
+noncomputable instance : Repr GlobalConfigOrAbort where
+  reprPrec
+    | GlobalConfigOrAbort.config cfg, _ => reprStr cfg
+    | GlobalConfigOrAbort.abort, _ => "abort"
 
 /-- Global transition system for concurrent execution with fork/join synchronization.
     This corresponds to the global semantics defined in Figure 8 of the technical report. -/
