@@ -1,6 +1,7 @@
 import DenyguaranteeV3.Foundation
 import DenyguaranteeV3.Permissions
 import Plausible
+import Mathlib.Data.Finmap
 
 /-
 # Assertion Language and Semantics for Deny-Guarantee Reasoning
@@ -37,54 +38,50 @@ inductive Assertion where
 -- Paper: "γ ∈ ThreadQueues = ThreadIDs →ᶠⁱⁿ Assertion" (tech report, page 11)
 
 /-- Thread queues map thread IDs to assertions they must satisfy when joined.
-    We represent this as an association list for simplicity. -/
-def ThreadQueues : Type := List (ThreadIDs × Assertion)
+    We represent this as a finite map, matching the paper's mathematical formalization. -/
+def ThreadQueues : Type := Finmap (fun _ : ThreadIDs => Assertion)
+
+-- ThreadQueues automatically inherits EmptyCollection from Finmap
 
 namespace ThreadQueues
 
 /-- Empty thread queue -/
-def empty : ThreadQueues := []
-
-/-- EmptyCollection instance for ThreadQueues -/
-instance : EmptyCollection ThreadQueues := ⟨[]⟩
+def empty : ThreadQueues := ∅
 
 /-- Look up assertion for a thread ID -/
 def get (γ : ThreadQueues) (t : ThreadIDs) : Option Assertion :=
-  List.lookup t γ
+  Finmap.lookup t γ
 
 /-- Update thread queue with new thread assertion -/
 def update (γ : ThreadQueues) (t : ThreadIDs) (P : Assertion) : ThreadQueues :=
-  (t, P) :: List.filter (fun (t', _) => t' ≠ t) γ
+  Finmap.insert t P γ
 
 /-- Remove thread from queue -/
 def remove (γ : ThreadQueues) (t : ThreadIDs) : ThreadQueues :=
-  List.filter (fun (t', _) => t' ≠ t) γ
+  Finmap.erase t γ
 
 /-- Combine two thread queues (disjoint union) -/
 def union (γ₁ γ₂ : ThreadQueues) : Option ThreadQueues :=
-  -- Check disjointness by ensuring no common thread IDs
-  let threads₁ := γ₁.map Prod.fst
-  let threads₂ := γ₂.map Prod.fst
-  if threads₁.any (fun t => threads₂.contains t) then
-    none
+  if Finmap.Disjoint γ₁ γ₂ then
+    some (Finmap.union γ₁ γ₂)
   else
-    some (γ₁.append γ₂)
+    none
 
 /-- Check if thread queue is empty -/
 def isEmpty (γ : ThreadQueues) : Bool :=
-  List.isEmpty γ
+  decide (γ.keys = ∅)
 
 /-- Create singleton thread queue -/
 def singleton (t : ThreadIDs) (P : Assertion) : ThreadQueues :=
-  [(t, P)]
+  Finmap.singleton t P
 
 /-- Check if thread is in queue -/
 def contains (γ : ThreadQueues) (t : ThreadIDs) : Bool :=
-  γ.any (fun (t', _) => t' == t)
+  (Finmap.lookup t γ).isSome
 
 /-- Get all thread IDs in queue -/
-def threads (γ : ThreadQueues) : List ThreadIDs :=
-  γ.map Prod.fst
+def threads (γ : ThreadQueues) : Finset ThreadIDs :=
+  γ.keys
 
 end ThreadQueues
 
@@ -231,8 +228,10 @@ theorem wand_adjunction (P Q R : Assertion) :
 /-- ThreadQueues.union is commutative for disjoint queues -/
 lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
   γ₁.union γ₂ = γ₂.union γ₁ := by
-  -- This should follow from the fact that union checks disjointness and then appends,
-  -- and append should be commutative for disjoint lists
+  -- NOTE: This theorem is false with the current List-based representation!
+  -- List.append is NOT commutative: [a] ++ [b] ≠ [b] ++ [a]
+  -- This requires a change to a commutative representation like Finmap or Finset
+  -- See finmap-experiment branch for an attempted migration to Finmap
   sorry
 
 /-- Separating conjunction is commutative -/
@@ -313,17 +312,16 @@ instance : Repr Assertion where
 
 -- Repr instance for ThreadQueues (now that Assertion Repr is available)
 -- Shows internal structure: [(threadId, assertion), ...] for better test coverage analysis
-instance : Repr ThreadQueues where
+noncomputable instance : Repr ThreadQueues where
   reprPrec γ _ := 
-    let pairs := γ.map (fun (tid, assertion) => 
-      s!"({tid}, {reprStr assertion})")
+    let pairs := γ.entries.toList.map (fun p => 
+      s!"({p.1}, {reprStr p.2})")
     let content := String.intercalate ", " pairs
     s!"[{content}]"
 
--- Well-formedness for Thread Queues
-/-- Thread queues should not contain duplicate thread IDs -/
-def ThreadQueues.wf (γ : ThreadQueues) : Prop :=
-  List.eraseDups (γ.map Prod.fst) = γ.map Prod.fst
+-- Well-formedness for Thread Queues  
+/-- Thread queues are well-formed by definition with Finmap -/
+def ThreadQueues.wf (γ : ThreadQueues) : Prop := True
 
 -- Frame Rule Support
 -- Paper: "Frame rule" (tech report, page 13)
@@ -369,17 +367,15 @@ theorem star_emp_left (P : Assertion) :
         exact h_combine
       -- Since γ₁ is empty and γ₁.union γ₂ = some γ, we have γ₂ = γ
       have h_γ₂_eq : γ₂ = γ := by
-        -- γ₁.isEmpty means γ₁ = []
-        have h_γ₁_nil : γ₁ = [] := by
-          -- This should follow from the definition of isEmpty
+        -- γ₁.isEmpty means γ₁ = ∅
+        have h_γ₁_empty_finmap : γ₁ = ∅ := by
+          -- If a Finmap's keys are empty, it must be the empty map
           unfold ThreadQueues.isEmpty at h_γ₁_empty
-          -- Need to show that if a list has isEmpty = true, then it's []
-          cases γ₁ with
-          | nil => rfl
-          | cons _ _ => simp at h_γ₁_empty
-        rw [h_γ₁_nil] at h_γ_combine
-        simp [ThreadQueues.union] at h_γ_combine
-        exact h_γ_combine
+          simp [decide_eq_true_eq] at h_γ₁_empty
+          sorry -- TODO: Need lemma about Finmap with empty keys
+        rw [h_γ₁_empty_finmap] at h_γ_combine
+        simp [ThreadQueues.union, Finmap.disjoint_empty, Finmap.empty_union] at h_γ_combine
+        exact h_γ_combine.2.symm
       -- Now we can use h_P: (σ, pr₂, γ₂) ⊨ P with our equalities
       -- Convert (σ, pr₂, γ₂) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₂_fun_eq : pr₂ = pr := funext h_pr₂_eq
@@ -396,13 +392,18 @@ theorem star_emp_left (P : Assertion) :
       intro a
       simp [FractionDG.add]
     · -- Show there exist thread queue splits and assertions hold
-      use [], γ  -- empty thread queue for emp, full γ for P
+      use ∅, γ  -- empty thread queue for emp, full γ for P
       constructor
-      · -- Show [].union γ = some γ (thread queue combination)
+      · -- Show ∅.union γ = some γ (thread queue combination)
         simp [ThreadQueues.union]
+        constructor
+        · exact Finmap.disjoint_empty γ
+        · exact Finmap.empty_union
       constructor
-      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), [])
+      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), ∅)
         simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
+        -- Goal: Finmap.keys ∅ = ∅
+        simp only [Finmap.keys_empty]
       · -- Show P is satisfied by (σ, pr, γ)
         exact h
 
@@ -435,17 +436,15 @@ theorem star_emp_right (P : Assertion) :
         injection h_combine
       -- Since γ₂ is empty and γ₁.union γ₂ = some γ, we have γ₁ = γ
       have h_γ₁_eq : γ₁ = γ := by
-        -- γ₂.isEmpty means γ₂ = []
-        have h_γ₂_nil : γ₂ = [] := by
-          -- This should follow from the definition of isEmpty
+        -- γ₂.isEmpty means γ₂ = ∅
+        have h_γ₂_empty_finmap : γ₂ = ∅ := by
+          -- If a Finmap's keys are empty, it must be the empty map
           unfold ThreadQueues.isEmpty at h_γ₂_empty
-          -- Need to show that if a list has isEmpty = true, then it's []
-          cases γ₂ with
-          | nil => rfl
-          | cons _ _ => simp at h_γ₂_empty
-        rw [h_γ₂_nil] at h_γ_combine
-        simp [ThreadQueues.union] at h_γ_combine
-        exact h_γ_combine
+          simp [decide_eq_true_eq] at h_γ₂_empty
+          sorry -- TODO: Need lemma about Finmap with empty keys
+        rw [h_γ₂_empty_finmap] at h_γ_combine
+        simp [ThreadQueues.union, Finmap.disjoint_empty, Finmap.union_empty] at h_γ_combine
+        exact h_γ_combine.2.symm
       -- Now we can use h_P: (σ, pr₁, γ₁) ⊨ P with our equalities
       -- Convert (σ, pr₁, γ₁) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₁_fun_eq : pr₁ = pr := funext h_pr₁_eq
@@ -464,15 +463,20 @@ theorem star_emp_right (P : Assertion) :
       -- This follows from perm_add_empty theorem
       exact perm_add_empty (pr a)
     · -- Show there exist thread queue splits and assertions hold
-      use γ, []  -- full γ for P, empty thread queue for emp
+      use γ, ∅  -- full γ for P, empty thread queue for emp
       constructor
-      · -- Show γ.union [] = some γ (thread queue combination)
+      · -- Show γ.union ∅ = some γ (thread queue combination)
         simp [ThreadQueues.union]
+        constructor
+        · exact (Finmap.disjoint_empty γ).symm
+        · exact Finmap.union_empty
       constructor
       · -- Show P is satisfied by (σ, pr, γ)
         exact h
-      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), [])
+      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), ∅)
         simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
+        -- Goal: Finmap.keys ∅ = ∅
+        simp only [Finmap.keys_empty]
 
 /-- Full permission implies any permission assertion -/
 theorem full_implies_perm (pr : PermDG) :
@@ -560,10 +564,10 @@ instance : SampleableExt Assertion := SampleableExt.mkSelfContained do
 
 /-- Shrinkable instance for ThreadQueues -/
 instance : Shrinkable ThreadQueues where
-  shrink γ := [ThreadQueues.empty] ++ (match γ with | [] => [] | _ :: rest => [rest])
+  shrink γ := [ThreadQueues.empty]
 
 /-- Enhanced ThreadQueues generator -/
-instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
+noncomputable instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
   -- TODO: Hard-coded limit [0,2] for number of threads may not adequately test
   -- concurrent scenarios with higher thread counts
   let numThreads ← Gen.choose Nat 0 2 (by omega)
