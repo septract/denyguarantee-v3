@@ -42,6 +42,7 @@ inductive Assertion where
 def ThreadQueues : Type := Finmap (fun _ : ThreadIDs => Assertion)
 
 -- ThreadQueues automatically inherits EmptyCollection from Finmap
+instance : EmptyCollection ThreadQueues := Finmap.instEmptyCollection
 
 namespace ThreadQueues
 
@@ -228,11 +229,20 @@ theorem wand_adjunction (P Q R : Assertion) :
 /-- ThreadQueues.union is commutative for disjoint queues -/
 lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
   γ₁.union γ₂ = γ₂.union γ₁ := by
-  -- NOTE: This theorem is false with the current List-based representation!
-  -- List.append is NOT commutative: [a] ++ [b] ≠ [b] ++ [a]
-  -- This requires a change to a commutative representation like Finmap or Finset
-  -- See finmap-experiment branch for an attempted migration to Finmap
-  sorry
+  -- With Finmap representation, union is commutative!
+  unfold ThreadQueues.union
+  by_cases h : Finmap.Disjoint γ₁ γ₂
+  · -- Case: γ₁ and γ₂ are disjoint
+    -- Both unions are defined and equal due to Finmap.union commutativity
+    rw [if_pos h, if_pos h.symm]
+    congr 1
+    -- Use Finmap.union commutativity for disjoint maps
+    exact Finmap.union_comm_of_disjoint h
+  · -- Case: γ₁ and γ₂ are not disjoint
+    -- Both unions are undefined (none)
+    rw [if_neg h, if_neg]
+    -- Show ¬Disjoint γ₂ γ₁ from ¬Disjoint γ₁ γ₂
+    exact fun h_sym => h h_sym.symm
 
 /-- Separating conjunction is commutative -/
 theorem star_comm (P Q : Assertion) :
@@ -374,8 +384,13 @@ theorem star_emp_left (P : Assertion) :
           simp [decide_eq_true_eq] at h_γ₁_empty
           sorry -- TODO: Need lemma about Finmap with empty keys
         rw [h_γ₁_empty_finmap] at h_γ_combine
-        simp [ThreadQueues.union, Finmap.disjoint_empty, Finmap.empty_union] at h_γ_combine
-        exact h_γ_combine.2.symm
+        simp [ThreadQueues.union, Finmap.disjoint_empty] at h_γ_combine
+        -- h_γ_combine.2 : Finmap.union ∅ γ₂ = γ, we need γ₂ = γ
+        -- Use the fact that Finmap.union ∅ γ = γ
+        have h_empty_union : Finmap.union ∅ γ₂ = γ₂ := by
+          exact Finmap.empty_union
+        rw [h_empty_union] at h_γ_combine
+        exact h_γ_combine.2
       -- Now we can use h_P: (σ, pr₂, γ₂) ⊨ P with our equalities
       -- Convert (σ, pr₂, γ₂) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₂_fun_eq : pr₂ = pr := funext h_pr₂_eq
@@ -403,7 +418,7 @@ theorem star_emp_left (P : Assertion) :
       · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), ∅)
         simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
         -- Goal: Finmap.keys ∅ = ∅
-        simp only [Finmap.keys_empty]
+        rfl
       · -- Show P is satisfied by (σ, pr, γ)
         exact h
 
@@ -443,8 +458,13 @@ theorem star_emp_right (P : Assertion) :
           simp [decide_eq_true_eq] at h_γ₂_empty
           sorry -- TODO: Need lemma about Finmap with empty keys
         rw [h_γ₂_empty_finmap] at h_γ_combine
-        simp [ThreadQueues.union, Finmap.disjoint_empty, Finmap.union_empty] at h_γ_combine
-        exact h_γ_combine.2.symm
+        simp [ThreadQueues.union, Finmap.disjoint_empty] at h_γ_combine
+        -- h_γ_combine.2 : Finmap.union γ₁ ∅ = γ, we need γ₁ = γ
+        -- Use the fact that Finmap.union γ ∅ = γ
+        have h_union_empty : Finmap.union γ₁ ∅ = γ₁ := by
+          exact Finmap.union_empty
+        rw [h_union_empty] at h_γ_combine
+        exact h_γ_combine.2
       -- Now we can use h_P: (σ, pr₁, γ₁) ⊨ P with our equalities
       -- Convert (σ, pr₁, γ₁) ⊨ P to (σ, pr, γ) ⊨ P
       have h_pr₁_fun_eq : pr₁ = pr := funext h_pr₁_eq
@@ -476,7 +496,7 @@ theorem star_emp_right (P : Assertion) :
       · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), ∅)
         simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
         -- Goal: Finmap.keys ∅ = ∅
-        simp only [Finmap.keys_empty]
+        rfl
 
 /-- Full permission implies any permission assertion -/
 theorem full_implies_perm (pr : PermDG) :
