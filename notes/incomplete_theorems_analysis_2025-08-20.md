@@ -8,10 +8,10 @@ This document analyzes all incomplete theorems (marked with `sorry`) in the deny
 
 **UPDATED 2025-08-25 after completing Finmap refactor and core separation logic theorems:**
 
-Total incomplete theorems: 14 (down from 21 → 17 → 14)
+Total incomplete theorems: 13 (down from 21 → 17 → 14 → 13)
 - Foundation.lean: 0 ✅ (both RBMap theorems completed)
-- Permissions.lean: 3 ✅ (perm_add_cancel completed)
-- Assertions.lean: 4 → 1 ✅ (7 major proofs completed: Finmap refactor + separation logic core)
+- Permissions.lean: 3 ✅ (perm_add_cancel completed)  
+- Assertions.lean: 3 ✅ (8 major proofs completed: Finmap refactor + separation logic core + thread_precise removal)
 - Semantics.lean: 7 (includes definition sorries)
 - AnnotatedSyntax.lean: 2 (commented out)
 
@@ -30,7 +30,7 @@ Total incomplete theorems: 14 (down from 21 → 17 → 14)
 - ✅ `frame_rule` - COMPLETED, fundamental separation logic reasoning principle
 - ✅ `star_mono` - COMPLETED, monotonicity of separating conjunction
 - ✅ `perm_precise` - COMPLETED, permission assertions uniquely determine resources
-- 🔍 `thread_precise` - IDENTIFIED AS INCORRECT: thread assertions don't constrain permissions
+- ❌ `thread_precise` - REMOVED: not required by deny-guarantee technical report
 
 ## Difficulty Classification
 
@@ -141,15 +141,18 @@ theorem star_mono (P P' Q Q' : Assertion) :
 **Impact**: Essential for reasoning about assertion strengthening in separation logic
 **Priority**: MEDIUM (useful for deny-guarantee assertion refinement)
 
-### 🔍 10. **Assertions.lean:541** - `thread_precise` - IDENTIFIED AS INCORRECT
+### ❌ 10. **Assertions.lean:541** - `thread_precise` - REMOVED
 ```lean
-theorem thread_precise (E : Expr) (P : Assertion) :
-  isPrecise (Assertion.thread E P)
+-- REMOVED: thread_precise theorem  
+-- Not required by deny-guarantee technical report
 ```
-**Status**: 🔍 IDENTIFIED AS INCORRECT - Thread assertions are NOT precise regarding permissions
-**Issue**: Thread assertion semantics (lines 127-132) only constrain γ = ThreadQueues.singleton t P but place no constraints on the permission map pr. Different permission maps can satisfy the same thread assertion.
-**Fix Required**: Either revise semantics to constrain permissions (e.g., require pr = empty) or change theorem to state "queue-precise" property
-**Impact**: Reveals important theoretical gap in precision characterization
+**Status**: ❌ REMOVED - Analysis showed thread assertions are not required to be precise per paper
+**Resolution**: Paper analysis revealed:
+1. Technical report never claims Thread assertions are precise
+2. Only preconditions in fork rules require precision (P1 precise)  
+3. Isabelle/HOL uses compound assertions: `a-FThread v Q ≡ a-Full v ∗∗ a-Thread (λs. s v) Q`
+4. Our thread semantics match paper exactly: `Thread(E, P) ⇐⇒ γ = [[[E]]σ 7→ P]`
+**Impact**: Eliminates incorrect theorem, aligns formalization with paper requirements
 
 ### ✅ 11. **Assertions.lean:555** - `perm_precise` - COMPLETED
 ```lean
@@ -353,7 +356,7 @@ def deadlock_free (config : GlobalConfig) : Prop := sorry
 1. ✅ `star_emp_left` and `star_emp_right` - COMPLETED (identity properties)
 2. ✅ `frame_rule` and `star_mono` - COMPLETED (fundamental reasoning rules)  
 3. ✅ `perm_precise` - COMPLETED (precision characterization)
-4. 🔍 `thread_precise` - IDENTIFIED AS INCORRECT (theoretical issue found)
+4. ❌ `thread_precise` - REMOVED (not required by paper)
 5. `wand_adjunction` - Most complex logical property (remaining)
 6. `star_assoc` - Depends on `perm_add_assoc` (remaining)
 

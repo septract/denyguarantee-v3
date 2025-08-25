@@ -537,20 +537,10 @@ theorem full_implies_perm (pr : PermDG) :
                           satisfies σ pr γ (Assertion.perm pr) := by
   sorry
 
-/-- Thread assertions are precise -/
-theorem thread_precise (E : Expr) (P : Assertion) :
-  isPrecise (Assertion.thread E P) := by
-  -- TODO: This theorem statement appears to be incorrect!
-  -- Thread assertions are NOT precise regarding permissions.
-  -- The semantics (line 127-132) only constrains γ = ThreadQueues.singleton t P
-  -- but places no constraints on the permission map pr.
-  -- Different permission maps can satisfy the same thread assertion:
-  -- (σ, pr₁, ThreadQueues.singleton t P) and (σ, pr₂, ThreadQueues.singleton t P) 
-  -- both satisfy thread(E, P) even when pr₁ ≠ pr₂.
-  -- 
-  -- To fix: Either revise the semantics to constrain permissions (e.g., require pr = empty)
-  -- or change the theorem to state that thread assertions are "queue-precise" (determine γ uniquely)
-  sorry
+-- NOTE: thread_precise theorem removed - Thread assertions are NOT required to be precise
+-- per the deny-guarantee technical report. The paper only requires precision for preconditions
+-- in fork rules (P1 precise), not for Thread assertions themselves. Our thread assertion
+-- semantics match the paper exactly: Thread(E, P) ⟺ γ = [[[E]]σ 7→ P]
 
 /-- Permission assertions are precise -/
 theorem perm_precise (pr : PermDG) :
