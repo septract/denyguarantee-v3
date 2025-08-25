@@ -10,7 +10,10 @@
       "mcp__lean-lsp__lean_completions",
       "mcp__lean-lsp__lean_leansearch",
       "mcp__lean-lsp__lean_loogle",
-      "Bash(lake:*)"
+      "Bash(lake:*)",
+      "mcp__lean-lsp__lean_term_goal",
+      "mcp__lean-lsp__lean_state_search",
+      "mcp__lean-lsp__lean_hammer_premise"
     ],
     "deny": []
   },

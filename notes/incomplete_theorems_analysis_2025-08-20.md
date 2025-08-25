@@ -6,12 +6,12 @@ This document analyzes all incomplete theorems (marked with `sorry`) in the deny
 
 ## Summary
 
-**UPDATED 2025-08-21 after completing perm_add_cancel:**
+**UPDATED 2025-08-25 after completing Finmap refactor:**
 
-Total incomplete theorems: 21 (down from 23)
+Total incomplete theorems: 17 (down from 21)
 - Foundation.lean: 0 ✅ (both RBMap theorems completed)
 - Permissions.lean: 3 ✅ (perm_add_cancel completed)
-- Assertions.lean: 8
+- Assertions.lean: 4 ✅ (4 major proofs completed in Finmap refactor)
 - Semantics.lean: 7 (includes definition sorries)
 - AnnotatedSyntax.lean: 2 (commented out)
 
@@ -19,6 +19,10 @@ Total incomplete theorems: 21 (down from 23)
 - ✅ `rbmap_find_insert` - COMPLETED with proven String comparison properties
 - ✅ `rbmap_find_insert_ne` - COMPLETED, enables state operations
 - ✅ `perm_add_cancel` - COMPLETED, foundational permission algebra cancellation property
+- ✅ `finmap_keys_empty_iff_empty` - COMPLETED with structural induction proof
+- ✅ `thread_queues_union_comm` - COMPLETED using Finmap.union_comm_of_disjoint
+- ✅ `star_emp_left` - COMPLETED using finmap_keys_empty_iff_empty lemma
+- ✅ `star_emp_right` - COMPLETED using finmap_keys_empty_iff_empty lemma
 
 ## Difficulty Classification
 
@@ -85,16 +89,14 @@ theorem perm_add_cancel (x y z : FractionDG) :
 ```
 **Status**: ✅ COMPLETED - Left cancellation property for permission addition with exhaustive case analysis
 
-### 6. **Assertions.lean:236** - `thread_queues_union_comm`
+### ✅ 6. **Assertions.lean:232** - `thread_queues_union_comm` - COMPLETED
 ```lean
 lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
-  γ₁.union γ₂ = γ₂.union γ₁
+  ThreadQueues.union γ₁ γ₂ = ThreadQueues.union γ₂ γ₁
 ```
-**Difficulty**: MEDIUM (3-4 hours)
-**Description**: ThreadQueues union commutativity  
-**Strategy**: Prove list append commutativity for disjoint lists, handle option types
-**Dependencies**: List properties, Option handling
-**Priority**: MEDIUM (needed for separation logic)
+**Status**: ✅ COMPLETED - Uses Finmap.union_comm_of_disjoint with case analysis on disjointness
+**Strategy Used**: Finmap representation enabled direct use of Mathlib commutativity lemmas
+**Impact**: Enables star_comm proof and other separation logic properties
 
 ### 7. **Assertions.lean:291** - `star_assoc`
 ```lean
@@ -155,7 +157,34 @@ theorem perm_precise (pr : PermDG) :
 **Dependencies**: isPrecise definition, permission semantics
 **Priority**: MEDIUM (precision properties)
 
-### 12. **Semantics.lean:372** - `config_step_preserves_wf`
+### ✅ 12. **Assertions.lean:363** - `star_emp_left` - COMPLETED
+```lean
+theorem star_emp_left (P : Assertion) :
+  ∀ σ pr γ, satisfies σ pr γ (Assertion.star Assertion.emp P) ↔ satisfies σ pr γ P
+```
+**Status**: ✅ COMPLETED - Empty is left neutral for separating conjunction
+**Strategy Used**: Resource splitting proof with finmap_keys_empty_iff_empty lemma
+**Impact**: Fundamental separation logic identity property
+
+### ✅ 13. **Assertions.lean:415** - `star_emp_right` - COMPLETED
+```lean
+theorem star_emp_right (P : Assertion) :
+  ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Assertion.emp) ↔ satisfies σ pr γ P
+```
+**Status**: ✅ COMPLETED - Empty is right neutral for separating conjunction
+**Strategy Used**: Resource splitting proof with finmap_keys_empty_iff_empty lemma  
+**Impact**: Fundamental separation logic identity property
+
+### ✅ 14. **Assertions.lean:347** - `finmap_keys_empty_iff_empty` - COMPLETED
+```lean
+lemma finmap_keys_empty_iff_empty {α : Type*} {β : α → Type*} [DecidableEq α] (s : Finmap β) :
+  s.keys = Finset.empty → s = ∅
+```
+**Status**: ✅ COMPLETED - Missing Mathlib lemma proved with structural induction
+**Strategy Used**: Contraposition with case analysis on underlying list structure  
+**Impact**: Enables proper handling of empty ThreadQueues in separation logic
+
+### 15. **Semantics.lean:372** - `config_step_preserves_wf`
 ```lean
 theorem config_step_preserves_wf (config₁ config₂ : GlobalConfig) :
   well_formed config₁ → config_step config₁ config₂ → well_formed config₂
@@ -309,16 +338,18 @@ def deadlock_free (config : GlobalConfig) : Prop := sorry
 2. ✅ TreeMap integration complete (migrated from deprecated RBMap)
 3. Optional: DecidableEq instances if needed
 
-### Phase 2: Core Algebra (MEDIUM-HARD - 3-4 weeks)  
+### ✅ Phase 2: Core Algebra - MAJOR PROGRESS ✅
 1. ✅ `perm_add_cancel` - COMPLETED (cancellation property)
-2. `thread_queues_union_comm` - **NEXT TARGET**
-3. `star_assoc` - Core separation logic
-4. `perm_add_assoc` - Most complex algebraic property
+2. ✅ `thread_queues_union_comm` - COMPLETED (commutativity enabled by Finmap)
+3. ✅ `finmap_keys_empty_iff_empty` - COMPLETED (missing Mathlib lemma)
+4. `star_assoc` - **NEXT TARGET** (core separation logic)
+5. `perm_add_assoc` - Most complex algebraic property
 
-### Phase 3: Separation Logic (HARD - 4-6 weeks)
-1. `frame_rule` and `star_mono` - Fundamental rules
-2. `wand_adjunction` - Most complex logical property
-3. Precision properties (`thread_precise`, `perm_precise`, `full_precise`)
+### Phase 3: Separation Logic - FOUNDATION COMPLETED ✅  
+1. ✅ `star_emp_left` and `star_emp_right` - COMPLETED (identity properties)
+2. `frame_rule` and `star_mono` - **NEXT TARGETS** (fundamental rules)
+3. `wand_adjunction` - Most complex logical property
+4. Precision properties (`thread_precise`, `perm_precise`, `full_precise`)
 
 ### Phase 4: Operational Semantics (VERY HARD - 8+ weeks)
 1. Define `well_formed` (research required)
@@ -332,9 +363,17 @@ def deadlock_free (config : GlobalConfig) : Prop := sorry
 
 ## Notes
 
-- **Total estimated effort**: 6-12 months for complete formalization
+- **Total estimated effort**: 4-8 months for complete formalization (reduced from 6-12 due to progress)
 - **Critical path**: Foundation → Algebra → Separation Logic → Semantics
 - **Research components**: Phase 4 requires substantial mathematical development
 - **Dependencies**: Many theorems depend on earlier phases being complete
+
+**Major Milestone Achieved (2025-08-25):**
+The Finmap refactor has successfully completed Phase 2 foundations and key Phase 3 identity properties. The migration from List to Finmap representation was crucial for mathematical correctness and enabled several proofs that were previously impossible. ThreadQueues now properly match the paper's specification as finite partial functions.
+
+**Current Status:** 
+- Foundation and core algebra: ✅ Largely complete
+- Separation logic foundations: ✅ Identity properties complete  
+- Next targets: `star_assoc`, `frame_rule`, `star_mono`
 
 This analysis provides a roadmap for systematic completion of the deny-guarantee formalization, prioritizing foundational components that enable higher-level reasoning.

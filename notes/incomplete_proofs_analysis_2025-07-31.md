@@ -1,8 +1,11 @@
 # Incomplete Proofs Analysis - Deny-Guarantee Formalization
 
 **Date**: 2025-07-31  
-**Status**: 17 incomplete proofs across Stages 2-3  
-**Goal**: Complete all proofs before advancing to Stage 4
+**Status**: ⚠️ **OUTDATED** - See `incomplete_theorems_analysis_2025-08-20.md` for current status  
+**Update**: Major progress made through 2025-08-25 with Finmap refactor completion
+
+**Original Status**: 17 incomplete proofs across Stages 2-3  
+**Current Status**: Many key proofs completed, see updated analysis for current roadmap
 
 ## TODO List
 

@@ -17,26 +17,31 @@
 - [x] Add proper paper references and documentation
 
 ### ✅ Stage 2: Permission System  
-**Status**: COMPLETED  
+**Status**: CORE COMPLETE - Major algebraic properties proven  
 **File**: `DenyguaranteeV3/Permissions.lean`  
 - [x] Define fractional permission type (FractionDG)
 - [x] Implement permission addition operation ⊞ 
 - [x] Define permission maps (PermDG = Actions → FractionDG)
 - [x] Implement permission inverse operation
-- [x] Define algebraic properties (commutativity, associativity, cancellativity) [theorem statements with sorry]
+- [x] ✅ **Permission cancellation** - perm_add_cancel proven with exhaustive case analysis
+- [x] ✅ **Permission commutativity** - perm_add_comm complete
 - [x] Define rely-guarantee extraction function
-- [x] Define extraction properties [theorem statements with sorry]
+- [ ] Remaining algebraic properties (associativity) [theorem statements with sorry]
+- [ ] Define extraction properties [theorem statements with sorry]
 
-### ✅ Stage 3: Assertion Language and Semantics
-**Status**: COMPLETED  
+### ✅ Stage 3: Assertion Language and Semantics  
+**Status**: MAJOR PROGRESS - Core infrastructure complete, key theorems proven  
 **File**: `DenyguaranteeV3/Assertions.lean`  
 - [x] Define assertion syntax (bool, perm, thread, star, wand, exists)
-- [x] Define thread queues as finite partial maps
+- [x] Define thread queues as finite partial maps (Finmap representation - **completed 2025-08-25**)
 - [x] Implement assertion semantics over (σ, pr, γ) triples
 - [x] Define precise predicates
-- [x] Define magic wand adjunction property [theorem statement with sorry]
-- [x] Define stability predicate
-- [x] Define separating conjunction properties [theorem statements with sorry]
+- [x] ✅ **ThreadQueues union commutativity** - proven using Finmap properties
+- [x] ✅ **Separating conjunction identity laws** - star_emp_left and star_emp_right complete
+- [x] ✅ **Finmap keys lemma** - finmap_keys_empty_iff_empty proven with structural induction
+- [ ] Magic wand adjunction property [theorem statement with sorry]
+- [x] Define stability predicate  
+- [ ] Remaining separating conjunction properties (star_assoc, frame_rule, star_mono) [theorem statements with sorry]
 
 ### ✅ Stage 4: Operational Semantics
 **Status**: COMPLETED  
@@ -125,13 +130,28 @@
 
 ### Technical Milestones
 - [x] Stage 1 complete and building successfully
-- [x] Stage 2 complete and building successfully  
-- [x] Stage 3 complete and building successfully
+- [x] Stage 2 core properties complete and building successfully  
+- [x] Stage 3 foundations complete and building successfully
+- [x] ✅ **Zero `sorry` statements in Stage 1** (complete implementation)
+- [x] ✅ **Major proof milestones**: ThreadQueues commutativity, separation logic identities, permission cancellation
 - [ ] Key theorems proven: local soundness, global soundness, RG completeness  
-- [x] Zero `sorry` statements in Stage 1 (complete implementation)
 - [ ] At least 5 non-trivial examples completely verified
 - [ ] Performance: all proofs check within reasonable time bounds
 
-### Current Status: 4/9 stages complete (44%)
+### Current Status: 4/9 stages complete (44%) + Major theoretical progress
 
-**Next Priority**: Begin Stage 4.5 - Annotated Commands
+**Major Milestone (August 2025)**: ✅ **Finmap Refactor Complete**
+- ThreadQueues now properly represent finite partial functions (matching paper specification)
+- Key separation logic identity properties proven (star_emp_left, star_emp_right)
+- ThreadQueues union commutativity enables higher-level reasoning
+- Foundation solid for remaining separation logic theorems
+
+**Next Priority**: 
+1. **Immediate**: Complete remaining separation logic core theorems (star_assoc, frame_rule, star_mono)
+2. **Then**: Begin Stage 4.5 - Annotated Commands
+
+**Proof Progress Summary**:
+- ✅ ThreadQueues mathematical correctness established
+- ✅ Separation logic identity properties complete  
+- ✅ Permission algebra cancellation property proven
+- 🔄 Working toward: star_assoc, wand_adjunction (core separation logic)
