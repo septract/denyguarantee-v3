@@ -353,11 +353,17 @@ theorem star_mono (P P' Q Q' : Assertion) :
 /-- If a Finmap has empty keys, then it is the empty map -/
 lemma finmap_keys_empty_iff_empty {α : Type*} {β : α → Type*} [DecidableEq α] (s : Finmap β) :
   s.keys = Finset.empty → s = ∅ := by
-  -- This is a missing lemma in Mathlib that should be straightforward:
-  -- A finite map with no keys must be the empty map
-  -- TODO: Contribute this to Mathlib or find the existing equivalent
-  sorry
-
+    induction' s using Finmap.induction_on with x s _ _
+    contrapose
+    rcases x with ⟨list, _⟩
+    cases list with
+    | nil =>
+      intro
+      contradiction
+    | cons head tail =>
+      intro
+      apply Finset.nonempty_iff_ne_empty.mp
+      exact ⟨head.fst, List.mem_cons_self⟩
 -- Additional Useful Lemmas
 
 /-- Empty is neutral for star -/
