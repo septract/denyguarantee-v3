@@ -339,14 +339,31 @@ def ThreadQueues.wf (γ : ThreadQueues) : Prop := True
 theorem frame_rule (P Q R : Assertion) :
   (∀ σ pr γ, satisfies σ pr γ P → satisfies σ pr γ Q) →
   (∀ σ pr γ, satisfies σ pr γ (Assertion.star P R) → satisfies σ pr γ (Assertion.star Q R)) := by
-  sorry
+  intro h_implies σ pr γ h_star
+  -- Unfold the star on the left side
+  simp [satisfies] at h_star ⊢
+  -- h_star: ∃ pr₁ pr₂, permission_combine ∧ ∃ γ₁ γ₂, thread_combine ∧ P_holds ∧ R_holds
+  obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P, h_R⟩ := h_star
+  -- Apply the implication P → Q to get Q on the same resources as P
+  have h_Q : satisfies σ pr₁ γ₁ Q := h_implies σ pr₁ γ₁ h_P
+  -- Now construct Q * R using the same resource split
+  use pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_Q, h_R
 
 /-- Monotonicity of separating conjunction -/
 theorem star_mono (P P' Q Q' : Assertion) :
   (∀ σ pr γ, satisfies σ pr γ P → satisfies σ pr γ P') →
   (∀ σ pr γ, satisfies σ pr γ Q → satisfies σ pr γ Q') →
   (∀ σ pr γ, satisfies σ pr γ (Assertion.star P Q) → satisfies σ pr γ (Assertion.star P' Q')) := by
-  sorry
+  intro h_P_impl h_Q_impl σ pr γ h_star
+  -- Unfold the star on the left side
+  simp [satisfies] at h_star ⊢
+  -- h_star: ∃ pr₁ pr₂, permission_combine ∧ ∃ γ₁ γ₂, thread_combine ∧ P_holds ∧ Q_holds
+  obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P, h_Q⟩ := h_star
+  -- Apply the implications to get P' and Q' on the same resources
+  have h_P' : satisfies σ pr₁ γ₁ P' := h_P_impl σ pr₁ γ₁ h_P
+  have h_Q' : satisfies σ pr₂ γ₂ Q' := h_Q_impl σ pr₂ γ₂ h_Q
+  -- Construct P' * Q' using the same resource split
+  use pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P', h_Q'
 
 -- Missing Mathlib Lemmas (should be contributed upstream)
 
@@ -523,12 +540,44 @@ theorem full_implies_perm (pr : PermDG) :
 /-- Thread assertions are precise -/
 theorem thread_precise (E : Expr) (P : Assertion) :
   isPrecise (Assertion.thread E P) := by
+  -- TODO: This theorem statement appears to be incorrect!
+  -- Thread assertions are NOT precise regarding permissions.
+  -- The semantics (line 127-132) only constrains γ = ThreadQueues.singleton t P
+  -- but places no constraints on the permission map pr.
+  -- Different permission maps can satisfy the same thread assertion:
+  -- (σ, pr₁, ThreadQueues.singleton t P) and (σ, pr₂, ThreadQueues.singleton t P) 
+  -- both satisfy thread(E, P) even when pr₁ ≠ pr₂.
+  -- 
+  -- To fix: Either revise the semantics to constrain permissions (e.g., require pr = empty)
+  -- or change the theorem to state that thread assertions are "queue-precise" (determine γ uniquely)
   sorry
 
 /-- Permission assertions are precise -/
 theorem perm_precise (pr : PermDG) :
   isPrecise (Assertion.perm pr) := by
-  sorry
+  -- Unfold the definition of isPrecise and Assertion.perm
+  unfold isPrecise satisfies
+  intro σ pr₁ pr₂ γ₁ γ₂ h₁ h₂
+  -- From the semantics of perm: pr₁ = pr ∧ γ₁.isEmpty and pr₂ = pr ∧ γ₂.isEmpty
+  constructor
+  · -- Show pr₁ = pr₂
+    cases h₁ with | intro h_pr₁_eq h_γ₁_empty =>
+    cases h₂ with | intro h_pr₂_eq h_γ₂_empty =>
+    rw [h_pr₁_eq, h_pr₂_eq]
+  · -- Show γ₁ = γ₂
+    cases h₁ with | intro h_pr₁_eq h_γ₁_empty =>
+    cases h₂ with | intro h_pr₂_eq h_γ₂_empty =>
+    -- Both γ₁ and γ₂ are empty, so they're equal
+    -- γ₁.isEmpty means γ₁.keys = ∅, and same for γ₂
+    have h₁_empty : γ₁ = ∅ := by
+      unfold ThreadQueues.isEmpty at h_γ₁_empty
+      simp [decide_eq_true_eq] at h_γ₁_empty
+      exact finmap_keys_empty_iff_empty γ₁ h_γ₁_empty
+    have h₂_empty : γ₂ = ∅ := by
+      unfold ThreadQueues.isEmpty at h_γ₂_empty
+      simp [decide_eq_true_eq] at h_γ₂_empty
+      exact finmap_keys_empty_iff_empty γ₂ h_γ₂_empty
+    rw [h₁_empty, h₂_empty]
 
 -- TODO: Remaining theory to complete (standard separation logic properties)
 
