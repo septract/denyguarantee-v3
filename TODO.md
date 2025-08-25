@@ -155,3 +155,22 @@
 - ✅ Separation logic identity properties complete  
 - ✅ Permission algebra cancellation property proven
 - 🔄 Working toward: star_assoc, wand_adjunction (core separation logic)
+
+## 📖 Technical Report Theorem Mapping
+
+**IMPORTANT**: See `notes/theorem_mapping_2025-08-25.md` for comprehensive mapping of technical report theorems to formalization locations.
+
+**Theorem Coverage Status**:
+- ✅ **Successfully Mapped**: 12 core theorems with clear technical report cross-references
+- ✅ **Coverage**: ~40% of core theoretical results from UCAM-CL-TR-736
+- ❌ **Not Yet Expressible**: 15+ major theorems requiring additional components
+
+**Key Dependencies for Missing Theorems**:
+- **Rely-guarantee translation (`~R,G`)** - needed for Theorem 10 (Complete embedding), Lemmas 6,11,13
+- **Proof system formalization (⊢)** - needed for Theorems 18,19 (Local/Global soundness)  
+- **Machine semantics (⟶ₘ)** - needed for Lemmas 33,36-38 (Machine completeness)
+
+**When continuing formalization work**:
+1. Consult `notes/theorem_mapping_2025-08-25.md` before implementing new components
+2. Add clear technical report references (line numbers, page numbers) to new theorems
+3. Update the mapping document when adding new theorem implementations

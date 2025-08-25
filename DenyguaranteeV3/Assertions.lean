@@ -225,6 +225,16 @@ theorem wand_adjunction (P Q R : Assertion) :
   (∀ σ pr γ, satisfies σ pr γ P → satisfies σ pr γ (Assertion.wand Q R)) := by
   sorry
 
+/-- Lemma 4 from deny-guarantee paper: Permission subtraction 
+    Paper: "Lemma 4 (Permission subtraction). If P is precise and satisfiable, 
+    then (P −∗ full) ∗ P ⇐⇒ full." (tech report, page 10) -/
+theorem permission_subtraction (P : Assertion) :
+  isPrecise P → 
+  (∃ σ pr γ, satisfies σ pr γ P) →
+  (∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.wand P Assertion.full) P) ↔ 
+             satisfies σ pr γ Assertion.full) := by
+  sorry
+
 /-- ThreadQueues.union is commutative for disjoint queues -/
 lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
   ThreadQueues.union γ₁ γ₂ = ThreadQueues.union γ₂ γ₁ := by
@@ -454,87 +464,34 @@ theorem star_emp_left (P : Assertion) :
       · -- Show P is satisfied by (σ, pr, γ)
         exact h
 
-/-- Empty is neutral for star (right) -/
+/-- Empty is neutral for star (right) - derived from commutativity -/
 theorem star_emp_right (P : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Assertion.emp) ↔ satisfies σ pr γ P := by
   intro σ pr γ
-  constructor
-  · -- Forward direction: P * emp → P
-    intro h
-    -- Unfold definitions to understand what we have
-    simp [satisfies] at h ⊢
-    -- h: ∃ pr₁ pr₂, permission_combine ∧ ∃ γ₁ γ₂, thread_combine ∧ P_holds ∧ emp_holds
-    obtain ⟨pr₁, pr₂, h_pr_combine, γ₁, γ₂, h_γ_combine, h_P, h_emp⟩ := h
-    -- Since emp is satisfied by pr₂, we know pr₂ assigns empty permissions to all actions
-    -- h_emp: (σ, pr₂, γ₂) ⊨ Assertion.emp = Assertion.perm (fun _ => FractionDG.empty)
-    simp [Assertion.emp, satisfies] at h_emp
-    -- h_emp now tells us: pr₂ = (fun _ => FractionDG.empty) ∧ γ₂.isEmpty
-    cases h_emp with
-    | intro h_pr₂_empty h_γ₂_empty =>
-      -- Since pr₁ a ⊞ pr₂ a = some (pr a) and pr₂ a = empty, we have pr₁ a = pr a
-      have h_pr₁_eq : ∀ a, pr₁ a = pr a := by
-        intro a
-        have h_combine : pr₁ a ⊞ pr₂ a = some (pr a) := h_pr_combine a
-        rw [h_pr₂_empty] at h_combine
-        -- Now h_combine : pr₁ a ⊞ FractionDG.empty = some (pr a)
-        -- From perm_add_empty theorem: x ⊞ empty = some x, so pr₁ a = pr a
-        have h_add_empty := perm_add_empty (pr₁ a)
-        rw [h_add_empty] at h_combine
-        injection h_combine
-      -- Since γ₂ is empty and ThreadQueues.union γ₁ γ₂ = some γ, we have γ₁ = γ
-      have h_γ₁_eq : γ₁ = γ := by
-        -- γ₂.isEmpty means γ₂ = Finmap.empty
-        have h_γ₂_empty_finmap : γ₂ = ∅ := by
-          -- If a Finmap's keys are empty, it must be the empty map
-          unfold ThreadQueues.isEmpty at h_γ₂_empty
-          simp [decide_eq_true_eq] at h_γ₂_empty
-          exact finmap_keys_empty_iff_empty γ₂ h_γ₂_empty
-        rw [h_γ₂_empty_finmap] at h_γ_combine
-        simp [ThreadQueues.union, Finmap.disjoint_empty] at h_γ_combine
-        -- After simp: h_γ_combine : Finmap.Disjoint γ₁ ∅ ∧ Finmap.union γ₁ ∅ = γ
-        -- We need γ₁ = γ from the second component
-        have h_union_empty : Finmap.union γ₁ ∅ = γ₁ := by
-          exact Finmap.union_empty
-        rw [h_union_empty] at h_γ_combine
-        exact h_γ_combine.2
-      -- Now we can use h_P: (σ, pr₁, γ₁) ⊨ P with our equalities
-      -- Convert (σ, pr₁, γ₁) ⊨ P to (σ, pr, γ) ⊨ P
-      have h_pr₁_fun_eq : pr₁ = pr := funext h_pr₁_eq
-      rw [h_pr₁_fun_eq, h_γ₁_eq] at h_P
-      exact h_P
-  · -- Backward direction: P → P * emp
-    intro h
-    simp [satisfies] at h ⊢
-    -- Need to construct a split of resources where P is satisfied by full resources
-    -- and emp is satisfied by empty resources
-    use pr, (fun _ => FractionDG.empty)
-    constructor
-    · -- Show pr ⊞ empty = pr (permission combination)
-      intro a
-      -- Need to show pr a ⊞ FractionDG.empty = some (pr a)
-      -- This follows from perm_add_empty theorem
-      exact perm_add_empty (pr a)
-    · -- Show there exist thread queue splits and assertions hold
-      use γ, ThreadQueues.empty  -- full γ for P, empty thread queue for emp
-      constructor
-      · -- Show ThreadQueues.union γ ThreadQueues.empty = some γ (thread queue combination)
-        simp [ThreadQueues.union]
-        constructor
-        · exact (Finmap.disjoint_empty γ).symm
-        · exact Finmap.union_empty
-      constructor
-      · -- Show P is satisfied by (σ, pr, γ)
-        exact h
-      · -- Show emp is satisfied by (σ, (fun _ => FractionDG.empty), ThreadQueues.empty)
-        simp [Assertion.emp, satisfies, ThreadQueues.isEmpty]
-        -- Goal: ThreadQueues.empty.keys = Finset.empty
-        rfl
+  -- Use commutativity to rewrite P * emp as emp * P, then apply left identity
+  have h_comm := star_comm P Assertion.emp σ pr γ
+  have h_left := star_emp_left P σ pr γ
+  rw [h_comm, h_left]
 
-/-- Full permission implies any permission assertion -/
+/-- Full permission implies any permission assertion (Lemma 4 instance)
+    Based on "Lemma 4 (Permission subtraction)" - if P is precise and satisfiable,
+    then full ⇒ ∃ Q. (Q * P = full), which means we can extract P from full permissions.
+    This theorem requires P to be precise (determines resources uniquely). -/
 theorem full_implies_perm (pr : PermDG) :
+  isPrecise (Assertion.perm pr) →
   ∀ σ γ, satisfies σ (fun _ => FractionDG.full) γ Assertion.full →
          ∃ (pr' : PermDG), (∀ a, pr a ⊞ pr' a = some FractionDG.full) ∧
                           satisfies σ pr γ (Assertion.perm pr) := by
+  intro h_precise σ γ h_full
+  -- This theorem follows from Lemma 4 (permission_subtraction)
+  -- The key insight is that if (perm pr) is precise, then we can construct
+  -- pr' such that pr' corresponds to the magic wand (perm pr -* full)
+  
+  -- From Lemma 4: (perm pr -* full) * (perm pr) ↔ full
+  -- The right-to-left direction gives us: full → ∃ pr'. pr' * (perm pr) = full
+  
+  -- For now, we'll use sorry until we prove permission_subtraction
+  -- The construction should use the magic wand semantics to build pr'
   sorry
 
 -- NOTE: thread_precise theorem removed - Thread assertions are NOT required to be precise
@@ -568,6 +525,16 @@ theorem perm_precise (pr : PermDG) :
       simp [decide_eq_true_eq] at h_γ₂_empty
       exact finmap_keys_empty_iff_empty γ₂ h_γ₂_empty
     rw [h₁_empty, h₂_empty]
+
+-- Additional Core Theorems from Technical Report
+
+/-- Lemma 3 (Permission splitting) - Technical Report page 8, line 545
+    Paper: "If P is precise, then P * Q ⊢ P * (Q -* (P * Q))" -/
+theorem permission_splitting (P Q : Assertion) :
+  isPrecise P →
+  (∀ σ pr γ, satisfies σ pr γ (Assertion.star P Q) → 
+    satisfies σ pr γ (Assertion.star P (Assertion.wand Q (Assertion.star P Q)))) := by
+  sorry
 
 -- TODO: Remaining theory to complete (standard separation logic properties)
 

@@ -144,13 +144,19 @@ theorem perm_add_assoc (x y z : FractionDG) :
   -- The key insight is that the result depends only on the total sum
   -- when all three permissions have the same type (all deny or all guar).
 
-/-- Empty is unit element for permission addition -/
+/-- Empty is right unit element for permission addition -/
 theorem perm_add_empty (x : FractionDG) : x ⊞ FractionDG.empty = some x := by
   cases x with
   | empty => rfl
   | full => rfl
   | deny _ => rfl
   | guar _ => rfl
+
+/-- Empty is left unit element for permission addition -/
+theorem perm_add_empty_left (x : FractionDG) : FractionDG.empty ⊞ x = some x := by
+  -- This follows directly from commutativity and right identity
+  rw [perm_add_comm]
+  exact perm_add_empty x
 
 /-- Cancellativity property - only holds when additions are defined and permissions are well-formed -/
 theorem perm_add_cancel (x y z : FractionDG) :
@@ -527,6 +533,12 @@ theorem extract_rg_sound (pr : PermDG) :
   (∀ a, ¬(R a ∧ G a)) → -- Well-formed condition (disjoint)
   ∀ a, G a → pr a ≠ FractionDG.empty := sorry
 
+-- Additional Core Theorems from Technical Report
+
+-- Lemma 3 (Permission splitting) - Technical Report page 8, line 545
+-- Paper: "If P is precise, then P * Q ⊢ P * (Q -* (P * Q))"
+-- NOTE: This theorem requires Assertion types, so it belongs in Assertions.lean
+
 -- Helper Functions and Instances
 
 /-- Decidable equality for FractionDG -/
@@ -580,6 +592,10 @@ instance : ToString FractionDG := ⟨FractionDG.toString⟩
 
 -- Well-formedness preservation theorems
 /-- Addition preserves well-formedness -/
+-- This theorem is ESSENTIAL for the permission algebra. While addition is designed to preserve
+-- well-formedness, this theorem provides the formal guarantee needed for soundness proofs.
+-- The detailed case analysis is necessary because addition involves conditional logic for
+-- fraction bounds, and the theorem must handle all cases (empty, full, deny, guar combinations).
 theorem add_preserves_wf (x y : FractionDG) :
   x.wf → y.wf → ∀ z, x ⊞ y = some z → z.wf := by
   intro hx_wf hy_wf z h_add
@@ -672,6 +688,10 @@ theorem add_preserves_wf (x y : FractionDG) :
           simp at h_add
 
 /-- Inverse preserves well-formedness -/
+-- This theorem is COMPLEMENTARY to perm_inv_involutive and serves a different purpose.
+-- While perm_inv_involutive shows x.inv.inv = x, this theorem shows x.wf → x.inv.wf.
+-- Both are needed: involutive for algebraic properties, well-formedness preservation for safety.
+-- The detailed arithmetic proofs are necessary to handle fractional bound constraints.
 theorem inv_preserves_wf (x : FractionDG) : x.wf → x.inv.wf := by
   intro h
   cases x with

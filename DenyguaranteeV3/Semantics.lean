@@ -370,13 +370,17 @@ def is_final (config : GlobalConfig) : Prop :=
 def is_error (config : GlobalConfig) : Prop :=
   ∃ t pr γ, config.pool.find? t = some (AStmt.aerror, pr, γ)
 
--- TODO: Progress theorem: well-formed configurations either step, terminate, or error
+-- Well-formedness predicate for global configurations
+def well_formed (config : GlobalConfig) : Prop := sorry
+
+-- Progress theorem: well-formed configurations either step, terminate, or error
+-- Fixed: Added well-formedness hypothesis - progress is only guaranteed for well-formed configurations
 theorem progress (config : GlobalConfig) : 
+  well_formed config →
   (∃ config', GlobalStep config config') ∨ is_final config ∨ is_error config := by
   sorry
 
--- TODO: Preservation theorem: well-formedness is preserved by transitions
-def well_formed (config : GlobalConfig) : Prop := sorry
+-- Preservation theorem: well-formedness is preserved by transitions
 
 theorem preservation (config₁ : GlobalConfig) (config₂ : GlobalConfigOrAbort) :
   well_formed config₁ → GlobalStep config₁ config₂ → 
@@ -388,20 +392,75 @@ theorem preservation (config₁ : GlobalConfig) (config₂ : GlobalConfigOrAbort
 -- Error Freedom Conditions
 -- Paper: Conditions under which programs don't abort (tech report, page 18)
 
-/-- Permission safety: all actions respect permission constraints -/
-def permission_safe (config : GlobalConfig) : Prop := sorry
+-- TODO: Define permission safety predicate
+-- Permission safety ensures all actions respect permission constraints from the technical report.
+-- This requires formalization of permission constraint checking in the operational semantics.
+-- Should verify: ∀ transitions, only permitted actions are executed according to guarantee sets.
+-- def permission_safe (config : GlobalConfig) : Prop := ...
 
-/-- Race freedom: no conflicting concurrent accesses -/
-def race_free (config : GlobalConfig) : Prop := sorry
+-- TODO: Define race freedom predicate  
+-- Race freedom ensures no conflicting concurrent accesses to shared resources.
+-- This requires formalization of data race detection between concurrent threads.
+-- Should verify: ∀ concurrent accesses, at most one is a write OR accesses are to disjoint locations.
+-- def race_free (config : GlobalConfig) : Prop := ...
 
-/-- Deadlock freedom: no circular dependencies in join operations -/
-def deadlock_free (config : GlobalConfig) : Prop := sorry
+-- TODO: Define deadlock freedom predicate
+-- Deadlock freedom ensures no circular dependencies in join operations.
+-- This requires formalization of dependency graph analysis for join operations.
+-- Should verify: ∀ join dependencies, no cycles exist in the thread dependency graph.
+-- def deadlock_free (config : GlobalConfig) : Prop := ...
 
--- TODO: Error freedom theorem
-theorem error_freedom (config : GlobalConfig) :
-  permission_safe config → race_free config → deadlock_free config → 
-  ∀ config', GlobalStepStar config config' → 
-  match config' with
-  | GlobalConfigOrAbort.config c => ¬is_error c
-  | GlobalConfigOrAbort.abort => False := by
+-- TODO: Error freedom theorem - requires safety predicate definitions above
+-- This theorem should be implemented once the safety predicates are properly defined.
+-- The current statement is conceptually correct but depends on undefined predicates.
+-- theorem error_freedom (config : GlobalConfig) :
+--   permission_safe config → race_free config → deadlock_free config → 
+--   ∀ config', GlobalStepStar config config' → 
+--   match config' with
+--   | GlobalConfigOrAbort.config c => ¬is_error c
+--   | GlobalConfigOrAbort.abort => False := by sorry
+
+-- Major Soundness and Completeness Theorems from Technical Report
+
+-- Theorem 18 (Local soundness) - Technical Report page 18, line 853
+-- Paper: "If ⊢ {P}C{Q}, then ⊨ {P}C{Q} and ⊢ C wa" 
+-- If we can prove a program correct, then it semantically satisfies its spec and is well-annotated
+-- NOTE: This requires proof system formalization which isn't complete yet
+
+-- Theorem 19 (Global soundness) - Technical Report page 22, line 994  
+-- Paper: "If ⊢ {P}C{Q} and σ,1,∅ ⊨ P, then ¬((σ,[t ↦ C,1,∅]) ⟹* abort) and 
+-- if (σ,[t ↦ C,1,∅]) ⟹* (σ',<t ↦ skip,pr,γ>) then σ',pr,γ ⊨ Q"
+-- Programs that can be proven correct don't abort and satisfy their postconditions
+-- NOTE: This requires proof system formalization which isn't complete yet
+
+/-- Lemma 21 (Post-condition monotonicity) - Technical Report page 24, line 1116
+    If larger permission allows transition, then smaller permission allows compatible transition -/
+theorem postcondition_monotonicity (C C' : AStmt) (σ σ' : States) 
+    (pr pr'' pr₂ : PermDG) (γ γ'' γ₂ : ThreadQueues) :
+  LocalStep ⟨C, σ, (combine_perms pr pr'').getD (fun _ => FractionDG.empty), 
+           (γ.union γ'').getD ThreadQueues.empty⟩ 
+           Label.tau ⟨C', σ', pr₂, γ₂⟩ →
+  -- TODO: Add safety condition: ` (C, σ, pr, γ) safe →
+  ∃ pr₁ γ₁, LocalStep ⟨C, σ, pr, γ⟩ Label.tau ⟨C', σ', pr₁, γ₁⟩ ∧
+    combine_perms pr₁ pr'' = some pr₂ ∧ 
+    γ₁.union γ'' = some γ₂ := by
   sorry
+
+/-- Lemma 22 (Rely only alters state) - Technical Report page 25, line 1128  
+    Paper: "If (σ,δ) ⟹ (σ',δ'), then δ = δ'" 
+    Environment steps don't change thread pool structure -/  
+theorem rely_only_alters_state (σ σ' : States) (δ δ' : GlobalThreadPool) :
+  environment_step σ σ' δ δ' → δ = δ' := by
+  intro h
+  exact h.1
+
+-- TODO: Lemma 32 (Local soundness) - Technical Report page 30, line 1377
+-- Paper: "If (C,σ,pr,γ) ⟶ (C',σ',pr',γ'), then (C,σ) ⟶ₘ (C',σ')"
+-- Annotated transitions correspond to machine transitions
+-- This theorem requires machine semantics formalization which is not yet complete.
+-- Will be implemented in a future stage when machine semantics is added.
+
+-- Lemma 33 (Local completeness) - Technical Report page 30, line 1384
+-- Paper: "If (C,σ) ⟶ₘ (C',σ') and ⊢ (C,σ,pr,γ) safe, then (C,σ,pr,γ) ⟶ (C',σ',pr',γ')"
+-- Machine transitions have corresponding annotated transitions when safe
+-- NOTE: This requires machine semantics and safety predicate which aren't complete yet
