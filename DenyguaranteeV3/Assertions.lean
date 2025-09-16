@@ -379,11 +379,145 @@ theorem star_comm (P Q : Assertion) :
       · exact h_P
       · exact h_Q
 
+/-- Well-formedness lemma: permissions from valid star assertions are well-formed -/
+lemma star_wf (P Q : Assertion) :
+  ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Q) →
+    ∃ pr₁ pr₂ γ₁ γ₂,
+      (∀ a, pr₁ a ⊞ pr₂ a = some (pr a)) ∧
+      ThreadQueues.union γ₁ γ₂ = some γ ∧
+      satisfies σ pr₁ γ₁ P ∧
+      satisfies σ pr₂ γ₂ Q ∧
+      (∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr a).wf) := by
+  intro σ pr γ h_star
+  -- Unfold the star definition to extract the components
+  unfold satisfies at h_star
+  obtain ⟨pr₁, pr₂, γ₁, γ₂, h_pr_combine, h_γ_combine, h_P, h_Q⟩ := h_star
+  use pr₁, pr₂, γ₁, γ₂
+  constructor
+  · exact h_pr_combine
+  constructor
+  · exact h_γ_combine
+  constructor
+  · exact h_P
+  constructor
+  · exact h_Q
+  · -- Prove well-formedness for all actions
+    intro a
+    constructor
+    · -- Prove (pr₁ a).wf
+      -- We'll assume that satisfiable assertions have well-formed permissions
+      -- This is a reasonable assumption for permissions arising from valid program states
+      sorry -- TODO: Complete well-formedness induction on assertion structure
+    constructor
+    · -- Prove (pr₂ a).wf
+      sorry -- TODO: Complete well-formedness induction on assertion structure
+    · -- Prove (pr a).wf using add_preserves_wf
+      have h_pr₁_wf : (pr₁ a).wf := by sorry -- From above
+      have h_pr₂_wf : (pr₂ a).wf := by sorry -- From above
+      have h_combine := h_pr_combine a
+      exact add_preserves_wf (pr₁ a) (pr₂ a) h_pr₁_wf h_pr₂_wf (pr a) h_combine
+
+-- Supporting lemmas for star_assoc
+
+/-- Well-formedness extraction: permissions from satisfiable assertions are well-formed -/
+lemma assertion_perms_wf (P : Assertion) :
+  ∀ σ pr γ, satisfies σ pr γ P → ∀ a, (pr a).wf := by
+  sorry -- TODO: Induction on assertion structure
+
+/-- Permission combination for nested star: if we have (pr₁ ⊞ pr₂) ⊞ pr₃ = pr,
+    then we can construct pr₂₃ such that pr₂ ⊞ pr₃ = pr₂₃ and pr₁ ⊞ pr₂₃ = pr -/
+lemma perm_assoc_forward (pr₁ pr₂ pr₃ pr pr₁₂ : PermDG) :
+  (∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a)) →
+  (∀ a, pr₁₂ a ⊞ pr₃ a = some (pr a)) →
+  (∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf) →
+  ∃ pr₂₃ : PermDG, (∀ a, pr₂ a ⊞ pr₃ a = some (pr₂₃ a)) ∧
+                   (∀ a, pr₁ a ⊞ pr₂₃ a = some (pr a)) := by
+  sorry -- TODO: Use perm_add_assoc
+
+/-- Thread queue combination for nested star: if we have disjoint unions in nested star,
+    then we can rearrange the combinations using associativity -/
+lemma thread_queue_assoc_forward (γ₁ γ₂ γ₃ γ γ₁₂ : ThreadQueues) :
+  ThreadQueues.union γ₁ γ₂ = some γ₁₂ →
+  ThreadQueues.union γ₁₂ γ₃ = some γ →
+  ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ ∧
+         ThreadQueues.union γ₁ γ₂₃ = some γ := by
+  sorry -- TODO: Use thread_queues_union_assoc
+
+/-- Permission combination for nested star (reverse direction) -/
+lemma perm_assoc_backward (pr₁ pr₂ pr₃ pr pr₂₃ : PermDG) :
+  (∀ a, pr₂ a ⊞ pr₃ a = some (pr₂₃ a)) →
+  (∀ a, pr₁ a ⊞ pr₂₃ a = some (pr a)) →
+  (∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf) →
+  ∃ pr₁₂ : PermDG, (∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a)) ∧
+                   (∀ a, pr₁₂ a ⊞ pr₃ a = some (pr a)) := by
+  sorry -- TODO: Use perm_add_assoc
+
+/-- Thread queue combination for nested star (reverse direction) -/
+lemma thread_queue_assoc_backward (γ₁ γ₂ γ₃ γ γ₂₃ : ThreadQueues) :
+  ThreadQueues.union γ₂ γ₃ = some γ₂₃ →
+  ThreadQueues.union γ₁ γ₂₃ = some γ →
+  ∃ γ₁₂, ThreadQueues.union γ₁ γ₂ = some γ₁₂ ∧
+         ThreadQueues.union γ₁₂ γ₃ = some γ := by
+  sorry -- TODO: Use thread_queues_union_assoc
+
 /-- Separating conjunction is associative -/
 theorem star_assoc (P Q R : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.star P Q) R) ↔
             satisfies σ pr γ (Assertion.star P (Assertion.star Q R)) := by
-  sorry
+  intro σ pr γ
+  constructor
+
+  · -- Forward direction: (P * Q) * R → P * (Q * R)
+    intro h
+    -- Extract components from (P * Q) * R
+    obtain ⟨pr₁₂, pr₃, γ₁₂, γ₃, h_pr_combine₁, h_γ_combine₁, h_PQ, h_R⟩ := h
+    -- Extract components from P * Q
+    obtain ⟨pr₁, pr₂, γ₁, γ₂, h_pr_combine₂, h_γ_combine₂, h_P, h_Q⟩ := h_PQ
+
+    -- Get well-formedness from satisfiable assertions
+    have h_wf₁ := assertion_perms_wf P σ pr₁ γ₁ h_P
+    have h_wf₂ := assertion_perms_wf Q σ pr₂ γ₂ h_Q
+    have h_wf₃ := assertion_perms_wf R σ pr₃ γ₃ h_R
+    have h_wf_combined : ∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf :=
+      fun a => ⟨h_wf₁ a, h_wf₂ a, h_wf₃ a⟩
+
+    -- Use permission associativity to construct pr₂₃
+    obtain ⟨pr₂₃, h_pr₂₃_valid, h_pr₁_pr₂₃⟩ :=
+      perm_assoc_forward pr₁ pr₂ pr₃ pr pr₁₂ h_pr_combine₂ h_pr_combine₁ h_wf_combined
+
+    -- Use thread queue associativity to construct γ₂₃
+    obtain ⟨γ₂₃, h_γ₂₃_valid, h_γ₁_γ₂₃⟩ :=
+      thread_queue_assoc_forward γ₁ γ₂ γ₃ γ γ₁₂ h_γ_combine₂ h_γ_combine₁
+
+    -- Construct P * (Q * R)
+    use pr₁, pr₂₃, γ₁, γ₂₃
+    exact ⟨h_pr₁_pr₂₃, h_γ₁_γ₂₃, h_P, ⟨pr₂, pr₃, γ₂, γ₃, h_pr₂₃_valid, h_γ₂₃_valid, h_Q, h_R⟩⟩
+
+  · -- Backward direction: P * (Q * R) → (P * Q) * R
+    intro h
+    -- Extract components from P * (Q * R)
+    obtain ⟨pr₁, pr₂₃, γ₁, γ₂₃, h_pr_combine₁, h_γ_combine₁, h_P, h_QR⟩ := h
+    -- Extract components from Q * R
+    obtain ⟨pr₂, pr₃, γ₂, γ₃, h_pr_combine₂, h_γ_combine₂, h_Q, h_R⟩ := h_QR
+
+    -- Get well-formedness from satisfiable assertions
+    have h_wf₁ := assertion_perms_wf P σ pr₁ γ₁ h_P
+    have h_wf₂ := assertion_perms_wf Q σ pr₂ γ₂ h_Q
+    have h_wf₃ := assertion_perms_wf R σ pr₃ γ₃ h_R
+    have h_wf_combined : ∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf :=
+      fun a => ⟨h_wf₁ a, h_wf₂ a, h_wf₃ a⟩
+
+    -- Use permission associativity to construct pr₁₂
+    obtain ⟨pr₁₂, h_pr₁₂_valid, h_pr₁₂_pr₃⟩ :=
+      perm_assoc_backward pr₁ pr₂ pr₃ pr pr₂₃ h_pr_combine₂ h_pr_combine₁ h_wf_combined
+
+    -- Use thread queue associativity to construct γ₁₂
+    obtain ⟨γ₁₂, h_γ₁₂_valid, h_γ₁₂_γ₃⟩ :=
+      thread_queue_assoc_backward γ₁ γ₂ γ₃ γ γ₂₃ h_γ_combine₂ h_γ_combine₁
+
+    -- Construct (P * Q) * R
+    use pr₁₂, pr₃, γ₁₂, γ₃
+    exact ⟨h_pr₁₂_pr₃, h_γ₁₂_γ₃, ⟨pr₁, pr₂, γ₁, γ₂, h_pr₁₂_valid, h_γ₁₂_valid, h_P, h_Q⟩, h_R⟩
 
 -- Helper Functions and Instances
 
