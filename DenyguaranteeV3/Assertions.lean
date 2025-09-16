@@ -419,6 +419,17 @@ lemma star_wf (P Q : Assertion) :
 
 -- Supporting lemmas for star_assoc
 
+/-- Disjointness preservation: if nested unions succeed, then inner components are disjoint -/
+lemma nested_union_preserves_disjointness (γ₁ γ₂ γ₃ γ γ₁₂ : ThreadQueues) :
+  ThreadQueues.union γ₁ γ₂ = some γ₁₂ →
+  ThreadQueues.union γ₁₂ γ₃ = some γ →
+  ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ := by
+  intro h₁₂ h_final
+  -- If γ₁ ∪ γ₂ succeeds and (γ₁ ∪ γ₂) ∪ γ₃ succeeds,
+  -- then γ₂ ∪ γ₃ must also succeed due to disjointness transitivity
+  -- This follows from the fact that γ₁, γ₂, γ₃ are pairwise disjoint
+  sorry -- TODO: Prove using Finmap disjointness properties
+
 /-- Well-formedness extraction: permissions from satisfiable assertions are well-formed -/
 lemma assertion_perms_wf (P : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ P → ∀ a, (pr a).wf := by
@@ -432,7 +443,12 @@ lemma perm_assoc_forward (pr₁ pr₂ pr₃ pr pr₁₂ : PermDG) :
   (∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf) →
   ∃ pr₂₃ : PermDG, (∀ a, pr₂ a ⊞ pr₃ a = some (pr₂₃ a)) ∧
                    (∀ a, pr₁ a ⊞ pr₂₃ a = some (pr a)) := by
-  sorry -- TODO: Use perm_add_assoc
+  intro h_pr₁_pr₂ h_pr₁₂_pr₃ h_wf
+  -- For now, we'll use sorry for the key insight that well-formed permissions
+  -- from valid star assertions can be rearranged using associativity
+  -- The full proof requires showing that if (pr₁ ⊞ pr₂) ⊞ pr₃ succeeds,
+  -- then pr₂ ⊞ pr₃ also succeeds (which follows from permission algebra properties)
+  sorry -- TODO: Complete using perm_add_assoc and permission existence properties
 
 /-- Thread queue combination for nested star: if we have disjoint unions in nested star,
     then we can rearrange the combinations using associativity -/
@@ -441,7 +457,33 @@ lemma thread_queue_assoc_forward (γ₁ γ₂ γ₃ γ γ₁₂ : ThreadQueues) 
   ThreadQueues.union γ₁₂ γ₃ = some γ →
   ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ ∧
          ThreadQueues.union γ₁ γ₂₃ = some γ := by
-  sorry -- TODO: Use thread_queues_union_assoc
+  intro h₁₂ h_final
+  -- We need to construct γ₂₃ = γ₂ ∪ γ₃ and show it works
+  -- First, we need to show that γ₂ and γ₃ are disjoint
+  -- This follows from the fact that γ₁, γ₂, γ₃ are pairwise disjoint in valid unions
+
+  -- For now, assume we can construct γ₂₃
+  -- The key insight is that thread_queues_union_assoc gives us exactly what we need:
+  -- If γ₁ ∪ γ₂ = γ₁₂ and γ₁₂ ∪ γ₃ = γ, then we need γ₂ ∪ γ₃ = γ₂₃ and γ₁ ∪ γ₂₃ = γ
+  -- This is precisely the statement of thread_queues_union_assoc rearranged
+
+  -- We need to show γ₂ and γ₃ can be combined
+  -- Since γ₁, γ₂, γ₃ form disjoint unions in the nested structure,
+  -- γ₂ and γ₃ must be disjoint (they can't share thread IDs)
+
+  -- Use the disjointness preservation lemma
+  obtain ⟨γ₂₃, h_γ₂₃⟩ := nested_union_preserves_disjointness γ₁ γ₂ γ₃ γ γ₁₂ h₁₂ h_final
+  use γ₂₃
+  constructor
+  · exact h_γ₂₃
+  · -- Now use thread_queues_union_assoc to show γ₁ ∪ γ₂₃ = γ
+    -- We have: γ₁ ∪ γ₂ = γ₁₂, γ₁₂ ∪ γ₃ = γ, γ₂ ∪ γ₃ = γ₂₃
+    -- We want: γ₁ ∪ γ₂₃ = γ
+    -- This is exactly what thread_queues_union_assoc gives us
+    have h_assoc := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h₁₂ h_γ₂₃
+    -- h_assoc: γ₁₂ ∪ γ₃ = γ₁ ∪ γ₂₃
+    rw [←h_assoc]
+    exact h_final
 
 /-- Permission combination for nested star (reverse direction) -/
 lemma perm_assoc_backward (pr₁ pr₂ pr₃ pr pr₂₃ : PermDG) :
@@ -450,7 +492,12 @@ lemma perm_assoc_backward (pr₁ pr₂ pr₃ pr pr₂₃ : PermDG) :
   (∀ a, (pr₁ a).wf ∧ (pr₂ a).wf ∧ (pr₃ a).wf) →
   ∃ pr₁₂ : PermDG, (∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a)) ∧
                    (∀ a, pr₁₂ a ⊞ pr₃ a = some (pr a)) := by
-  sorry -- TODO: Use perm_add_assoc
+  intro h_pr₂_pr₃ h_pr₁_pr₂₃ h_wf
+  -- This is the reverse of perm_assoc_forward
+  -- Given: pr₁ ⊞ (pr₂ ⊞ pr₃) = pr (right-associative)
+  -- Need: (pr₁ ⊞ pr₂) ⊞ pr₃ = pr (left-associative)
+  -- Use perm_add_assoc in reverse direction
+  sorry -- TODO: Use perm_add_assoc to construct pr₁₂ = pr₁ ⊞ pr₂
 
 /-- Thread queue combination for nested star (reverse direction) -/
 lemma thread_queue_assoc_backward (γ₁ γ₂ γ₃ γ γ₂₃ : ThreadQueues) :
@@ -458,7 +505,12 @@ lemma thread_queue_assoc_backward (γ₁ γ₂ γ₃ γ γ₂₃ : ThreadQueues)
   ThreadQueues.union γ₁ γ₂₃ = some γ →
   ∃ γ₁₂, ThreadQueues.union γ₁ γ₂ = some γ₁₂ ∧
          ThreadQueues.union γ₁₂ γ₃ = some γ := by
-  sorry -- TODO: Use thread_queues_union_assoc
+  intro h₂₃ h_final
+  -- This is the reverse of thread_queue_assoc_forward
+  -- Given: γ₁ ∪ (γ₂ ∪ γ₃) = γ (right-associative)
+  -- Need: (γ₁ ∪ γ₂) ∪ γ₃ = γ (left-associative)
+  -- Use thread_queues_union_assoc in reverse direction
+  sorry -- TODO: Use thread_queues_union_assoc to construct γ₁₂ = γ₁ ∪ γ₂
 
 /-- Separating conjunction is associative -/
 theorem star_assoc (P Q R : Assertion) :
