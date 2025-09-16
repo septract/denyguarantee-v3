@@ -253,6 +253,18 @@ lemma thread_queues_union_comm (γ₁ γ₂ : ThreadQueues) :
     -- Show ¬Disjoint γ₂ γ₁ from ¬Disjoint γ₁ γ₂
     exact fun h_sym => h h_sym.symm
 
+/-- ThreadQueues.union is associative for disjoint unions -/
+lemma thread_queues_union_assoc (γ₁ γ₂ γ₃ : ThreadQueues) :
+  ∀ γ₁₂ γ₂₃, ThreadQueues.union γ₁ γ₂ = some γ₁₂ → 
+             ThreadQueues.union γ₂ γ₃ = some γ₂₃ →
+             ThreadQueues.union γ₁₂ γ₃ = ThreadQueues.union γ₁ γ₂₃ := by
+  intro γ₁₂ γ₂₃ h₁₂ h₂₃
+  -- For now, we'll use sorry to establish the structure
+  -- The full proof requires detailed analysis of Finmap disjointness properties
+  -- Key insight: if γ₁ ⊥ γ₂, γ₂ ⊥ γ₃, then the associative property should hold
+  -- This follows from Finmap.union being associative for appropriately disjoint maps
+  sorry
+
 /-- Separating conjunction is commutative -/
 theorem star_comm (P Q : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star P Q) ↔ satisfies σ pr γ (Assertion.star Q P) := by
@@ -306,7 +318,54 @@ theorem star_comm (P Q : Assertion) :
 theorem star_assoc (P Q R : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.star P Q) R) ↔
             satisfies σ pr γ (Assertion.star P (Assertion.star Q R)) := by
-  sorry
+  intro σ pr γ
+  constructor
+  
+  · -- Forward direction: (P * Q) * R → P * (Q * R)
+    intro h
+    -- Unfold the left side: (P * Q) * R
+    simp [satisfies] at h ⊢
+    -- h: ∃ pr₁₂ pr₃ γ₁₂ γ₃, permission_combine ∧ thread_combine ∧ (P*Q)_holds ∧ R_holds
+    obtain ⟨pr₁₂, pr₃, h_pr_combine₁, γ₁₂, γ₃, h_γ_combine₁, h_PQ, h_R⟩ := h
+    
+    -- Unfold (P * Q) to get the inner split
+    -- h_PQ: satisfies σ pr₁₂ γ₁₂ (Assertion.star P Q)
+    -- This unfolds to: ∃ pr₁ pr₂ γ₁ γ₂, permission_combine ∧ thread_combine ∧ P_holds ∧ Q_holds
+    -- h_PQ: ∃ pr₁ pr₂ γ₁ γ₂, permission_combine ∧ thread_combine ∧ P_holds ∧ Q_holds
+    obtain ⟨pr₁, pr₂, h_pr_combine₂, γ₁, γ₂, h_γ_combine₂, h_P, h_Q⟩ := h_PQ
+    
+    -- Now construct the right side: P * (Q * R)
+    -- We need pr₁ and pr₂₃ such that pr₁ ⊞ pr₂₃ = pr
+    -- And γ₁ and γ₂₃ such that γ₁ ∪ γ₂₃ = γ
+    -- Where pr₂₃ comes from combining pr₂ and pr₃, γ₂₃ from combining γ₂ and γ₃
+    
+    -- Construct pr₂₃ using the fact that (pr₁ ⊞ pr₂) ⊞ pr₃ = pr₁ ⊞ (pr₂ ⊞ pr₃)
+    have h_assoc_help : ∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a) → 
+                              pr₂ a ⊞ pr₃ a = (fun b => if b = a then pr₂ a ⊞ pr₃ a else (pr₂ b ⊞ pr₃ b)) a := by
+      intro a h_eq
+      simp
+      
+    -- For now, we'll use the structure but rely on permission associativity
+    use pr₁
+    
+    -- We need to construct pr₂₃ and show pr₂ ⊞ pr₃ works pointwise  
+    -- This construction requires careful handling of the pointwise combination
+    -- For now, we'll sorry this complex case
+    sorry
+    
+  · -- Backward direction: P * (Q * R) → (P * Q) * R
+    intro h
+    -- Similar structure but in reverse
+    simp [satisfies] at h ⊢
+    obtain ⟨pr₁, pr₂₃, h_pr_combine₁, γ₁, γ₂₃, h_γ_combine₁, h_P, h_QR⟩ := h
+    
+    -- h_QR: satisfies σ pr₂₃ γ₂₃ (Assertion.star Q R)
+    -- This unfolds to: ∃ pr₂ pr₃ γ₂ γ₃, permission_combine ∧ thread_combine ∧ Q_holds ∧ R_holds
+    obtain ⟨pr₂, pr₃, h_pr_combine₂, γ₂, γ₃, h_γ_combine₂, h_Q, h_R⟩ := h_QR
+    
+    -- Construct (P * Q) * R
+    -- We need pr₁₂ from combining pr₁ and pr₂, then combine with pr₃
+    sorry
 
 -- Helper Functions and Instances
 
