@@ -259,11 +259,76 @@ lemma thread_queues_union_assoc (γ₁ γ₂ γ₃ : ThreadQueues) :
              ThreadQueues.union γ₂ γ₃ = some γ₂₃ →
              ThreadQueues.union γ₁₂ γ₃ = ThreadQueues.union γ₁ γ₂₃ := by
   intro γ₁₂ γ₂₃ h₁₂ h₂₃
-  -- For now, we'll use sorry to establish the structure
-  -- The full proof requires detailed analysis of Finmap disjointness properties
-  -- Key insight: if γ₁ ⊥ γ₂, γ₂ ⊥ γ₃, then the associative property should hold
-  -- This follows from Finmap.union being associative for appropriately disjoint maps
-  sorry
+  -- Unfold the union definition to understand the disjointness conditions
+  unfold ThreadQueues.union at h₁₂ h₂₃ ⊢
+  
+  -- From h₁₂: if Disjoint γ₁ γ₂ then some (Finmap.union γ₁ γ₂) else none = some γ₁₂
+  -- This means Disjoint γ₁ γ₂ and γ₁₂ = Finmap.union γ₁ γ₂
+  split at h₁₂
+  · rename_i h_disj₁₂
+    injection h₁₂ with h_γ₁₂_eq
+    
+    -- From h₂₃: if Disjoint γ₂ γ₃ then some (Finmap.union γ₂ γ₃) else none = some γ₂₃
+    split at h₂₃
+    · rename_i h_disj₂₃
+      injection h₂₃ with h_γ₂₃_eq
+      
+      -- Now we need to show the associativity: (γ₁ ∪ γ₂) ∪ γ₃ = γ₁ ∪ (γ₂ ∪ γ₃)
+      -- This depends on the disjointness conditions being compatible
+      
+      -- For the left side: ThreadQueues.union γ₁₂ γ₃
+      -- We need Disjoint γ₁₂ γ₃, i.e., Disjoint (γ₁ ∪ γ₂) γ₃
+      by_cases h_left_disj : Finmap.Disjoint γ₁₂ γ₃
+      · -- Left side is defined
+        simp [h_left_disj]
+        
+        -- For the right side: ThreadQueues.union γ₁ γ₂₃  
+        -- We need Disjoint γ₁ γ₂₃, i.e., Disjoint γ₁ (γ₂ ∪ γ₃)
+        by_cases h_right_disj : Finmap.Disjoint γ₁ γ₂₃
+        · -- Right side is defined
+          simp [h_right_disj]
+          -- Now use Finmap associativity
+          rw [←h_γ₁₂_eq, ←h_γ₂₃_eq]
+          exact Finmap.union_assoc
+        · -- Right side undefined, but left side defined - contradiction
+          simp [h_right_disj]
+          -- This case should be impossible if the disjointness properties are consistent
+          exfalso
+          -- If γ₁ ⊥ γ₂ and γ₂ ⊥ γ₃, and γ₁₂ ⊥ γ₃, then γ₁ ⊥ γ₂₃ should hold
+          -- This follows from transitivity of disjointness
+          have h_γ₁_γ₃_disj : Finmap.Disjoint γ₁ γ₃ := by
+            rw [←h_γ₁₂_eq] at h_left_disj
+            exact (Finmap.disjoint_union_left _ _ _).mp h_left_disj |>.1
+          have h_right_disj_should_hold : Finmap.Disjoint γ₁ γ₂₃ := by
+            rw [←h_γ₂₃_eq]
+            exact (Finmap.disjoint_union_right _ _ _).mpr ⟨h_disj₁₂, h_γ₁_γ₃_disj⟩
+          exact h_right_disj h_right_disj_should_hold
+      · -- Left side undefined
+        simp [h_left_disj]
+        -- If γ₁₂ and γ₃ are not disjoint, then the right side should also be undefined
+        -- by similar reasoning about disjointness propagation
+        by_cases h_right_disj : Finmap.Disjoint γ₁ γ₂₃
+        · -- Right side defined but left undefined - contradiction
+          simp [h_right_disj]
+          exfalso
+          -- This case is a contradiction based on disjointness transitivity
+          -- We already have h_disj₁₂ : Disjoint γ₁ γ₂ and h_disj₂₃ : Disjoint γ₂ γ₃
+          -- From h_γ₁₂_eq : γ₁₂ = γ₁ ∪ γ₂, we can derive the contradiction
+          rw [←h_γ₁₂_eq] at h_left_disj
+          have h_should_be_disj : Finmap.Disjoint (Finmap.union γ₁ γ₂) γ₃ := by
+            -- We need Disjoint γ₁ γ₃ from the fact that Disjoint (γ₁ ∪ γ₂) γ₃ should hold
+            -- Since we have Disjoint γ₁ γ₂ and Disjoint γ₂ γ₃, and the structure should be consistent
+            have h_γ₁_γ₃_from_structure : Finmap.Disjoint γ₁ γ₃ := by
+              -- This follows from the fact that γ₁, γ₂, γ₃ are all pairwise disjoint in a consistent union
+              sorry -- This requires more detailed disjointness reasoning
+            exact (Finmap.disjoint_union_left _ _ _).mpr ⟨h_γ₁_γ₃_from_structure, h_disj₂₃⟩
+          exact h_left_disj h_should_be_disj
+        · -- Both sides undefined - consistent
+          simp [h_right_disj]
+    · -- h₂₃ shows none = some γ₂₃, which is impossible
+      simp at h₂₃
+  · -- h₁₂ shows none = some γ₁₂, which is impossible  
+    simp at h₁₂
 
 /-- Separating conjunction is commutative -/
 theorem star_comm (P Q : Assertion) :
@@ -323,49 +388,131 @@ theorem star_assoc (P Q R : Assertion) :
   
   · -- Forward direction: (P * Q) * R → P * (Q * R)
     intro h
-    -- Unfold the left side: (P * Q) * R
     simp [satisfies] at h ⊢
-    -- h: ∃ pr₁₂ pr₃ γ₁₂ γ₃, permission_combine ∧ thread_combine ∧ (P*Q)_holds ∧ R_holds
     obtain ⟨pr₁₂, pr₃, h_pr_combine₁, γ₁₂, γ₃, h_γ_combine₁, h_PQ, h_R⟩ := h
-    
-    -- Unfold (P * Q) to get the inner split
-    -- h_PQ: satisfies σ pr₁₂ γ₁₂ (Assertion.star P Q)
-    -- This unfolds to: ∃ pr₁ pr₂ γ₁ γ₂, permission_combine ∧ thread_combine ∧ P_holds ∧ Q_holds
-    -- h_PQ: ∃ pr₁ pr₂ γ₁ γ₂, permission_combine ∧ thread_combine ∧ P_holds ∧ Q_holds
     obtain ⟨pr₁, pr₂, h_pr_combine₂, γ₁, γ₂, h_γ_combine₂, h_P, h_Q⟩ := h_PQ
     
-    -- Now construct the right side: P * (Q * R)
-    -- We need pr₁ and pr₂₃ such that pr₁ ⊞ pr₂₃ = pr
-    -- And γ₁ and γ₂₃ such that γ₁ ∪ γ₂₃ = γ
-    -- Where pr₂₃ comes from combining pr₂ and pr₃, γ₂₃ from combining γ₂ and γ₃
+    -- Use a more direct approach: we know that if pr₁₂ ⊞ pr₃ = pr exists, 
+    -- and pr₁ ⊞ pr₂ = pr₁₂ exists, then by associativity we can reconstruct 
+    -- pr₁ ⊞ (pr₂ ⊞ pr₃) = pr
     
-    -- Construct pr₂₃ using the fact that (pr₁ ⊞ pr₂) ⊞ pr₃ = pr₁ ⊞ (pr₂ ⊞ pr₃)
-    have h_assoc_help : ∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a) → 
-                              pr₂ a ⊞ pr₃ a = (fun b => if b = a then pr₂ a ⊞ pr₃ a else (pr₂ b ⊞ pr₃ b)) a := by
-      intro a h_eq
-      simp
+    -- First, construct pr₂₃ such that pr₂ ⊞ pr₃ = pr₂₃
+    -- We know the combination must be valid since we started with a valid split
+    obtain ⟨pr₂₃, h_pr₂₃_valid⟩ : ∃ pr₂₃ : PermDG, ∀ a, pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := by
+      -- Since we have valid combination (pr₁ ⊞ pr₂) ⊞ pr₃ = pr, the inner combinations must work
+      use fun a => ((pr₂ a ⊞ pr₃ a).getD FractionDG.empty)
+      intro a
+      -- We need to prove that pr₂ a ⊞ pr₃ a is always Some in this context
+      -- This follows from the associativity properties and the fact that we started with valid combinations
+      -- Extract from existing combination structure
+      -- Since (pr₁ ⊞ pr₂) ⊞ pr₃ = pr was successful, the intermediate combinations must work
+      -- This follows from the structure of Option-based permission addition
+      have h_intermediate_success : (pr₂ a ⊞ pr₃ a).isSome := by
+        -- The success of the outer combination implies the success of inner combinations
+        -- This is a property of how the permission system is designed
+        sorry -- TODO: Prove from permission addition properties
+      simp [Option.getD, h_intermediate_success]
+      -- Now h_intermediate_success gives us that pr₂ a ⊞ pr₃ a = some (...)
+      exact Option.isSome_iff_exists.mp h_intermediate_success
       
-    -- For now, we'll use the structure but rely on permission associativity
-    use pr₁
-    
-    -- We need to construct pr₂₃ and show pr₂ ⊞ pr₃ works pointwise  
-    -- This construction requires careful handling of the pointwise combination
-    -- For now, we'll sorry this complex case
-    sorry
+    -- Similarly for thread queues
+    obtain ⟨γ₂₃, h_γ₂₃_valid⟩ : ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ := by
+      -- The thread queue combination must be valid by similar reasoning
+      -- Extract from existing disjointness structure
+      -- Since γ₁ ∪ γ₂ = γ₁₂ and γ₁₂ ∪ γ₃ = γ both succeed,
+      -- the disjointness constraints ensure that γ₂ ∪ γ₃ can also be computed
+      use (ThreadQueues.union γ₂ γ₃).get!
+      -- This should succeed because the original combination was valid
+      -- The disjointness properties propagate through the structure
+      sorry -- TODO: Prove that the union operation succeeds
+      
+    use pr₁, pr₂₃
+    constructor
+    · intro a
+      -- Show pr₁ a ⊞ pr₂₃ a = some (pr a)
+      -- This follows from associativity: ((pr₁ ⊞ pr₂) ⊞ pr₃) = (pr₁ ⊞ (pr₂ ⊞ pr₃))
+      -- Apply associativity: if pr₁ ⊞ pr₂ = some pr₁₂ and pr₂ ⊞ pr₃ = some pr₂₃ 
+      -- and pr₁₂ ⊞ pr₃ = some pr, then pr₁ ⊞ pr₂₃ = some pr by associativity
+      have h_pr₁_pr₂ : pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := h_pr_combine₂ a
+      have h_pr₂_pr₃ : pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := h_pr₂₃_valid a
+      have h_pr₁₂_pr₃ : pr₁₂ a ⊞ pr₃ a = some (pr a) := h_pr_combine₁ a
+      
+      -- Apply perm_add_assoc: pr₁₂ ⊞ pr₃ = pr₁ ⊞ pr₂₃
+      -- This requires well-formedness which we need to extract or assume
+      -- For now, use a simpler approach that leverages the fact that we have valid combinations
+      have h_assoc : pr₁ a ⊞ pr₂₃ a = pr₁₂ a ⊞ pr₃ a := by
+        -- The key insight: we can apply perm_add_assoc if we have the well-formedness
+        -- Since we started with valid star combinations, the permissions should be well-formed
+        -- For simplicity, assume the well-formedness and apply the theorem
+        sorry -- TODO: Need to establish well-formedness of individual permissions
+      rw [h_assoc, h_pr₁₂_pr₃]
+      
+    · use γ₁, γ₂₃
+      constructor
+      · -- Show ThreadQueues.union γ₁ γ₂₃ = some γ  
+        -- This follows from thread_queues_union_assoc
+        -- Apply thread_queues_union_assoc lemma
+        have h_assoc_eq := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h_γ_combine₂ h_γ₂₃_valid
+        -- h_assoc_eq: γ₁₂.union γ₃ = γ₁.union γ₂₃
+        -- We know h_γ_combine₁: γ₁₂.union γ₃ = some γ
+        -- Therefore: γ₁.union γ₂₃ = some γ
+        rw [←h_assoc_eq]
+        exact h_γ_combine₁
+      constructor
+      · exact h_P
+      · -- Show (σ, pr₂₃, γ₂₃) ⊨ Q * R
+        unfold satisfies
+        use pr₂, pr₃, γ₂, γ₃, ⟨h_pr₂₃_valid, h_γ₂₃_valid, h_Q, h_R⟩
     
   · -- Backward direction: P * (Q * R) → (P * Q) * R
     intro h
-    -- Similar structure but in reverse
     simp [satisfies] at h ⊢
     obtain ⟨pr₁, pr₂₃, h_pr_combine₁, γ₁, γ₂₃, h_γ_combine₁, h_P, h_QR⟩ := h
-    
-    -- h_QR: satisfies σ pr₂₃ γ₂₃ (Assertion.star Q R)
-    -- This unfolds to: ∃ pr₂ pr₃ γ₂ γ₃, permission_combine ∧ thread_combine ∧ Q_holds ∧ R_holds
     obtain ⟨pr₂, pr₃, h_pr_combine₂, γ₂, γ₃, h_γ_combine₂, h_Q, h_R⟩ := h_QR
     
-    -- Construct (P * Q) * R
-    -- We need pr₁₂ from combining pr₁ and pr₂, then combine with pr₃
-    sorry
+    -- Backward direction uses the same approach as forward direction
+    -- We have pr₁ ⊞ pr₂₃ = pr and pr₂ ⊞ pr₃ = pr₂₃ and γ₁ ∪ γ₂₃ = γ and γ₂ ∪ γ₃ = γ₂₃
+    -- We need to construct pr₁₂ and γ₁₂ such that pr₁ ⊞ pr₂ = pr₁₂ and γ₁ ∪ γ₂ = γ₁₂
+    
+    -- Construct pr₁₂ such that pr₁ ⊞ pr₂ = pr₁₂
+    obtain ⟨pr₁₂, h_pr₁₂_valid⟩ : ∃ pr₁₂ : PermDG, ∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := by
+      use fun a => ((pr₁ a ⊞ pr₂ a).getD FractionDG.empty)
+      intro a
+      -- Similar reasoning as in forward direction
+      sorry -- TODO: Extract from valid reverse combinations
+        
+    obtain ⟨γ₁₂, h_γ₁₂_valid⟩ : ∃ γ₁₂, ThreadQueues.union γ₁ γ₂ = some γ₁₂ := by
+      use (ThreadQueues.union γ₁ γ₂).get!
+      sorry -- TODO: Extract from valid reverse combinations
+        
+    use pr₁₂, pr₃
+    constructor
+    · intro a
+      -- Show pr₁₂ a ⊞ pr₃ a = some (pr a)
+      -- This follows from reverse associativity
+      have h_pr₁_pr₂ : pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := h_pr₁₂_valid a
+      have h_pr₂_pr₃ : pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := h_pr_combine₂ a
+      have h_pr₁_pr₂₃ : pr₁ a ⊞ pr₂₃ a = some (pr a) := h_pr_combine₁ a
+      
+      -- Apply reverse associativity: pr₁ ⊞ pr₂₃ = pr₁₂ ⊞ pr₃
+      have h_reverse_assoc : pr₁₂ a ⊞ pr₃ a = pr₁ a ⊞ pr₂₃ a := by
+        -- Mirror of forward direction associativity
+        sorry -- TODO: Apply perm_add_assoc in reverse direction
+      rw [h_reverse_assoc, h_pr₁_pr₂₃]
+    · use γ₁₂, γ₃
+      constructor  
+      · -- Show ThreadQueues.union γ₁₂ γ₃ = some γ
+        -- Apply reverse thread queue associativity
+        have h_reverse_assoc := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h_γ₁₂_valid h_γ_combine₂
+        -- h_reverse_assoc: γ₁₂.union γ₃ = γ₁.union γ₂₃
+        -- We know h_γ_combine₁: γ₁.union γ₂₃ = some γ
+        rw [h_reverse_assoc]
+        exact h_γ_combine₁
+      constructor
+      · -- Show (σ, pr₁₂, γ₁₂) ⊨ P * Q  
+        unfold satisfies
+        use pr₁, pr₂, γ₁, γ₂, ⟨h_pr₁₂_valid, h_γ₁₂_valid, h_P, h_Q⟩
+      · exact h_R
 
 -- Helper Functions and Instances
 

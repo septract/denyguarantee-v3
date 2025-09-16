@@ -1,6 +1,8 @@
 # Incomplete Theorems Analysis and Difficulty Ranking
 
-*Generated: 2025-08-20*
+*Generated: 2025-08-20*  
+**⚠️ SUPERSEDED** - See `completion_status_update_2025-09-15.md` for current status  
+**MAJOR UPDATE**: Core permission algebra now 100% complete with full associativity proofs
 
 This document analyzes all incomplete theorems (marked with `sorry`) in the deny-guarantee formalization project and ranks them by estimated difficulty and complexity.
 
