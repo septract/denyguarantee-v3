@@ -542,7 +542,51 @@ lemma thread_queue_assoc_backward (γ₁ γ₂ γ₃ γ γ₂₃ : ThreadQueues)
   -- Given: γ₁ ∪ (γ₂ ∪ γ₃) = γ (right-associative)
   -- Need: (γ₁ ∪ γ₂) ∪ γ₃ = γ (left-associative)
   -- Use thread_queues_union_assoc in reverse direction
-  sorry -- TODO: Use thread_queues_union_assoc to construct γ₁₂ = γ₁ ∪ γ₂
+  -- We need to show γ₁ and γ₂ can be combined
+  -- Since γ₂ ∪ γ₃ succeeds and γ₁ ∪ (γ₂ ∪ γ₃) succeeds,
+  -- γ₁ and γ₂ must be disjoint (similar reasoning to forward direction)
+
+  -- First prove that γ₁ and γ₂ are disjoint
+  have h_γ₁_γ₂_disjoint : ∃ γ₁₂, ThreadQueues.union γ₁ γ₂ = some γ₁₂ := by
+    -- This is similar to nested_union_preserves_disjointness but in reverse
+    -- If γ₂ ∪ γ₃ = γ₂₃ and γ₁ ∪ γ₂₃ = γ, then γ₁ ∪ γ₂ must be defined
+    unfold ThreadQueues.union at h₂₃ h_final
+
+    split at h₂₃
+    · rename_i h_disj₂₃
+      injection h₂₃ with h_γ₂₃_eq  -- γ₂₃ = Finmap.union γ₂ γ₃
+
+      split at h_final
+      · rename_i h_disj₁₂₃
+        injection h_final with h_γ_eq  -- γ = Finmap.union γ₁ γ₂₃
+
+        -- Since γ₁ ⊥ γ₂₃ and γ₂₃ = γ₂ ∪ γ₃, we have γ₁ ⊥ γ₂ and γ₁ ⊥ γ₃
+        -- Use disjoint_union_right: x ⊥ (y ∪ z) ↔ x ⊥ y ∧ x ⊥ z
+        have h_γ₁_γ₂_disj : Finmap.Disjoint γ₁ γ₂ := by
+          rw [←h_γ₂₃_eq] at h_disj₁₂₃
+          have h_both_disj := (Finmap.disjoint_union_right γ₁ γ₂ γ₃).mp h_disj₁₂₃
+          exact h_both_disj.1
+
+        -- Construct the union γ₁₂
+        use Finmap.union γ₁ γ₂
+        unfold ThreadQueues.union
+        simp [h_γ₁_γ₂_disj]
+
+      · simp at h_final
+    · simp at h₂₃
+
+  obtain ⟨γ₁₂, h_γ₁₂⟩ := h_γ₁_γ₂_disjoint
+  use γ₁₂
+  constructor
+  · exact h_γ₁₂
+  · -- Now use thread_queues_union_assoc to show γ₁₂ ∪ γ₃ = γ
+    -- We have: γ₂ ∪ γ₃ = γ₂₃, γ₁ ∪ γ₂₃ = γ, γ₁ ∪ γ₂ = γ₁₂
+    -- We want: γ₁₂ ∪ γ₃ = γ
+    -- Apply associativity: γ₁₂ ∪ γ₃ = γ₁ ∪ γ₂₃ (by associativity)
+    have h_assoc := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h_γ₁₂ h₂₃
+    -- h_assoc: γ₁₂ ∪ γ₃ = γ₁ ∪ γ₂₃
+    rw [h_assoc]
+    exact h_final
 
 /-- Separating conjunction is associative -/
 theorem star_assoc (P Q R : Assertion) :
