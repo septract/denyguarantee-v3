@@ -134,7 +134,7 @@ theorem perm_add_comm (x y : FractionDG) : x ⊞ y = y ⊞ x := by
       simp [FractionDG.add, add_comm π₁ π₂]
 
 /-- Three-way deny permission associativity: (deny π₁ ⊞ deny π₂) ⊞ deny π₃ = deny π₁ ⊞ (deny π₂ ⊞ deny π₃) -/
-lemma deny_three_way_assoc (π₁ π₂ π₃ : Rat) (h₁_wf : 0 < π₁ ∧ π₁ < 1) (h₂_wf : 0 < π₂ ∧ π₂ < 1) (h₃_wf : 0 < π₃ ∧ π₃ < 1) :
+lemma deny_three_way_assoc (π₁ π₂ π₃ : Rat) (h₁_wf : 0 < π₁ ∧ π₁ < 1) (_ : 0 < π₂ ∧ π₂ < 1) (h₃_wf : 0 < π₃ ∧ π₃ < 1) :
   ∀ xy yz, FractionDG.deny π₁ ⊞ FractionDG.deny π₂ = some xy → FractionDG.deny π₂ ⊞ FractionDG.deny π₃ = some yz →
     xy ⊞ FractionDG.deny π₃ = FractionDG.deny π₁ ⊞ yz := by
   intro xy yz h_xy h_yz
@@ -257,7 +257,7 @@ lemma deny_three_way_assoc (π₁ π₂ π₃ : Rat) (h₁_wf : 0 < π₁ ∧ π
       simp at h_xy
 
 /-- Three-way guar permission associativity: (guar π₁ ⊞ guar π₂) ⊞ guar π₃ = guar π₁ ⊞ (guar π₂ ⊞ guar π₃) -/
-lemma guar_three_way_assoc (π₁ π₂ π₃ : Rat) (h₁_wf : 0 < π₁ ∧ π₁ < 1) (h₂_wf : 0 < π₂ ∧ π₂ < 1) (h₃_wf : 0 < π₃ ∧ π₃ < 1) :
+lemma guar_three_way_assoc (π₁ π₂ π₃ : Rat) (h₁_wf : 0 < π₁ ∧ π₁ < 1) (_ : 0 < π₂ ∧ π₂ < 1) (h₃_wf : 0 < π₃ ∧ π₃ < 1) :
   ∀ xy yz, FractionDG.guar π₁ ⊞ FractionDG.guar π₂ = some xy → FractionDG.guar π₂ ⊞ FractionDG.guar π₃ = some yz →
     xy ⊞ FractionDG.guar π₃ = FractionDG.guar π₁ ⊞ yz := by
   intro xy yz h_xy h_yz

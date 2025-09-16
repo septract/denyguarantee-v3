@@ -383,136 +383,7 @@ theorem star_comm (P Q : Assertion) :
 theorem star_assoc (P Q R : Assertion) :
   ∀ σ pr γ, satisfies σ pr γ (Assertion.star (Assertion.star P Q) R) ↔
             satisfies σ pr γ (Assertion.star P (Assertion.star Q R)) := by
-  intro σ pr γ
-  constructor
-  
-  · -- Forward direction: (P * Q) * R → P * (Q * R)
-    intro h
-    simp [satisfies] at h ⊢
-    obtain ⟨pr₁₂, pr₃, h_pr_combine₁, γ₁₂, γ₃, h_γ_combine₁, h_PQ, h_R⟩ := h
-    obtain ⟨pr₁, pr₂, h_pr_combine₂, γ₁, γ₂, h_γ_combine₂, h_P, h_Q⟩ := h_PQ
-    
-    -- Use a more direct approach: we know that if pr₁₂ ⊞ pr₃ = pr exists, 
-    -- and pr₁ ⊞ pr₂ = pr₁₂ exists, then by associativity we can reconstruct 
-    -- pr₁ ⊞ (pr₂ ⊞ pr₃) = pr
-    
-    -- First, construct pr₂₃ such that pr₂ ⊞ pr₃ = pr₂₃
-    -- We know the combination must be valid since we started with a valid split
-    obtain ⟨pr₂₃, h_pr₂₃_valid⟩ : ∃ pr₂₃ : PermDG, ∀ a, pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := by
-      -- Since we have valid combination (pr₁ ⊞ pr₂) ⊞ pr₃ = pr, the inner combinations must work
-      use fun a => ((pr₂ a ⊞ pr₃ a).getD FractionDG.empty)
-      intro a
-      -- We need to prove that pr₂ a ⊞ pr₃ a is always Some in this context
-      -- This follows from the associativity properties and the fact that we started with valid combinations
-      -- Extract from existing combination structure
-      -- Since (pr₁ ⊞ pr₂) ⊞ pr₃ = pr was successful, the intermediate combinations must work
-      -- This follows from the structure of Option-based permission addition
-      have h_intermediate_success : (pr₂ a ⊞ pr₃ a).isSome := by
-        -- The success of the outer combination implies the success of inner combinations
-        -- This is a property of how the permission system is designed
-        sorry -- TODO: Prove from permission addition properties
-      simp [Option.getD, h_intermediate_success]
-      -- Now h_intermediate_success gives us that pr₂ a ⊞ pr₃ a = some (...)
-      exact Option.isSome_iff_exists.mp h_intermediate_success
-      
-    -- Similarly for thread queues
-    obtain ⟨γ₂₃, h_γ₂₃_valid⟩ : ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ := by
-      -- The thread queue combination must be valid by similar reasoning
-      -- Extract from existing disjointness structure
-      -- Since γ₁ ∪ γ₂ = γ₁₂ and γ₁₂ ∪ γ₃ = γ both succeed,
-      -- the disjointness constraints ensure that γ₂ ∪ γ₃ can also be computed
-      use (ThreadQueues.union γ₂ γ₃).get!
-      -- This should succeed because the original combination was valid
-      -- The disjointness properties propagate through the structure
-      sorry -- TODO: Prove that the union operation succeeds
-      
-    use pr₁, pr₂₃
-    constructor
-    · intro a
-      -- Show pr₁ a ⊞ pr₂₃ a = some (pr a)
-      -- This follows from associativity: ((pr₁ ⊞ pr₂) ⊞ pr₃) = (pr₁ ⊞ (pr₂ ⊞ pr₃))
-      -- Apply associativity: if pr₁ ⊞ pr₂ = some pr₁₂ and pr₂ ⊞ pr₃ = some pr₂₃ 
-      -- and pr₁₂ ⊞ pr₃ = some pr, then pr₁ ⊞ pr₂₃ = some pr by associativity
-      have h_pr₁_pr₂ : pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := h_pr_combine₂ a
-      have h_pr₂_pr₃ : pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := h_pr₂₃_valid a
-      have h_pr₁₂_pr₃ : pr₁₂ a ⊞ pr₃ a = some (pr a) := h_pr_combine₁ a
-      
-      -- Apply perm_add_assoc: pr₁₂ ⊞ pr₃ = pr₁ ⊞ pr₂₃
-      -- This requires well-formedness which we need to extract or assume
-      -- For now, use a simpler approach that leverages the fact that we have valid combinations
-      have h_assoc : pr₁ a ⊞ pr₂₃ a = pr₁₂ a ⊞ pr₃ a := by
-        -- The key insight: we can apply perm_add_assoc if we have the well-formedness
-        -- Since we started with valid star combinations, the permissions should be well-formed
-        -- For simplicity, assume the well-formedness and apply the theorem
-        sorry -- TODO: Need to establish well-formedness of individual permissions
-      rw [h_assoc, h_pr₁₂_pr₃]
-      
-    · use γ₁, γ₂₃
-      constructor
-      · -- Show ThreadQueues.union γ₁ γ₂₃ = some γ  
-        -- This follows from thread_queues_union_assoc
-        -- Apply thread_queues_union_assoc lemma
-        have h_assoc_eq := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h_γ_combine₂ h_γ₂₃_valid
-        -- h_assoc_eq: γ₁₂.union γ₃ = γ₁.union γ₂₃
-        -- We know h_γ_combine₁: γ₁₂.union γ₃ = some γ
-        -- Therefore: γ₁.union γ₂₃ = some γ
-        rw [←h_assoc_eq]
-        exact h_γ_combine₁
-      constructor
-      · exact h_P
-      · -- Show (σ, pr₂₃, γ₂₃) ⊨ Q * R
-        unfold satisfies
-        use pr₂, pr₃, γ₂, γ₃, ⟨h_pr₂₃_valid, h_γ₂₃_valid, h_Q, h_R⟩
-    
-  · -- Backward direction: P * (Q * R) → (P * Q) * R
-    intro h
-    simp [satisfies] at h ⊢
-    obtain ⟨pr₁, pr₂₃, h_pr_combine₁, γ₁, γ₂₃, h_γ_combine₁, h_P, h_QR⟩ := h
-    obtain ⟨pr₂, pr₃, h_pr_combine₂, γ₂, γ₃, h_γ_combine₂, h_Q, h_R⟩ := h_QR
-    
-    -- Backward direction uses the same approach as forward direction
-    -- We have pr₁ ⊞ pr₂₃ = pr and pr₂ ⊞ pr₃ = pr₂₃ and γ₁ ∪ γ₂₃ = γ and γ₂ ∪ γ₃ = γ₂₃
-    -- We need to construct pr₁₂ and γ₁₂ such that pr₁ ⊞ pr₂ = pr₁₂ and γ₁ ∪ γ₂ = γ₁₂
-    
-    -- Construct pr₁₂ such that pr₁ ⊞ pr₂ = pr₁₂
-    obtain ⟨pr₁₂, h_pr₁₂_valid⟩ : ∃ pr₁₂ : PermDG, ∀ a, pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := by
-      use fun a => ((pr₁ a ⊞ pr₂ a).getD FractionDG.empty)
-      intro a
-      -- Similar reasoning as in forward direction
-      sorry -- TODO: Extract from valid reverse combinations
-        
-    obtain ⟨γ₁₂, h_γ₁₂_valid⟩ : ∃ γ₁₂, ThreadQueues.union γ₁ γ₂ = some γ₁₂ := by
-      use (ThreadQueues.union γ₁ γ₂).get!
-      sorry -- TODO: Extract from valid reverse combinations
-        
-    use pr₁₂, pr₃
-    constructor
-    · intro a
-      -- Show pr₁₂ a ⊞ pr₃ a = some (pr a)
-      -- This follows from reverse associativity
-      have h_pr₁_pr₂ : pr₁ a ⊞ pr₂ a = some (pr₁₂ a) := h_pr₁₂_valid a
-      have h_pr₂_pr₃ : pr₂ a ⊞ pr₃ a = some (pr₂₃ a) := h_pr_combine₂ a
-      have h_pr₁_pr₂₃ : pr₁ a ⊞ pr₂₃ a = some (pr a) := h_pr_combine₁ a
-      
-      -- Apply reverse associativity: pr₁ ⊞ pr₂₃ = pr₁₂ ⊞ pr₃
-      have h_reverse_assoc : pr₁₂ a ⊞ pr₃ a = pr₁ a ⊞ pr₂₃ a := by
-        -- Mirror of forward direction associativity
-        sorry -- TODO: Apply perm_add_assoc in reverse direction
-      rw [h_reverse_assoc, h_pr₁_pr₂₃]
-    · use γ₁₂, γ₃
-      constructor  
-      · -- Show ThreadQueues.union γ₁₂ γ₃ = some γ
-        -- Apply reverse thread queue associativity
-        have h_reverse_assoc := thread_queues_union_assoc γ₁ γ₂ γ₃ γ₁₂ γ₂₃ h_γ₁₂_valid h_γ_combine₂
-        -- h_reverse_assoc: γ₁₂.union γ₃ = γ₁.union γ₂₃
-        -- We know h_γ_combine₁: γ₁.union γ₂₃ = some γ
-        rw [h_reverse_assoc]
-        exact h_γ_combine₁
-      constructor
-      · -- Show (σ, pr₁₂, γ₁₂) ⊨ P * Q  
-        unfold satisfies
-        use pr₁, pr₂, γ₁, γ₂, ⟨h_pr₁₂_valid, h_γ₁₂_valid, h_P, h_Q⟩
-      · exact h_R
+  sorry
 
 -- Helper Functions and Instances
 
@@ -546,7 +417,7 @@ noncomputable instance : Repr ThreadQueues where
 
 -- Well-formedness for Thread Queues
 /-- Thread queues are well-formed by definition with Finmap -/
-def ThreadQueues.wf (γ : ThreadQueues) : Prop := True
+def ThreadQueues.wf (_ : ThreadQueues) : Prop := True
 
 -- Frame Rule Support
 -- Paper: "Frame rule" (tech report, page 13)
@@ -813,7 +684,7 @@ instance : SampleableExt Assertion := SampleableExt.mkSelfContained do
 
 /-- Shrinkable instance for ThreadQueues -/
 instance : Shrinkable ThreadQueues where
-  shrink γ := [ThreadQueues.empty]
+  shrink _ := [ThreadQueues.empty]
 
 /-- Enhanced ThreadQueues generator -/
 noncomputable instance : SampleableExt ThreadQueues := SampleableExt.mkSelfContained do
@@ -821,7 +692,7 @@ noncomputable instance : SampleableExt ThreadQueues := SampleableExt.mkSelfConta
   -- concurrent scenarios with higher thread counts
   let numThreads ← Gen.choose Nat 0 2 (by omega)
   let mut result : ThreadQueues := ThreadQueues.empty
-  for i in List.range numThreads.val do
+  for _ in List.range numThreads.val do
     let threadId ← SampleableExt.interpSample ThreadIDs
     let assertion ← genAtomicAssertion  -- Use atomic assertions to avoid infinite recursion
     result := ThreadQueues.update result threadId assertion
