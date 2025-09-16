@@ -425,10 +425,42 @@ lemma nested_union_preserves_disjointness (γ₁ γ₂ γ₃ γ γ₁₂ : Threa
   ThreadQueues.union γ₁₂ γ₃ = some γ →
   ∃ γ₂₃, ThreadQueues.union γ₂ γ₃ = some γ₂₃ := by
   intro h₁₂ h_final
-  -- If γ₁ ∪ γ₂ succeeds and (γ₁ ∪ γ₂) ∪ γ₃ succeeds,
-  -- then γ₂ ∪ γ₃ must also succeed due to disjointness transitivity
-  -- This follows from the fact that γ₁, γ₂, γ₃ are pairwise disjoint
-  sorry -- TODO: Prove using Finmap disjointness properties
+
+  -- Unfold ThreadQueues.union to extract disjointness conditions
+  unfold ThreadQueues.union at h₁₂ h_final
+
+  -- From h₁₂: if Finmap.Disjoint γ₁ γ₂ then some (Finmap.union γ₁ γ₂) else none = some γ₁₂
+  split at h₁₂
+  · rename_i h_disj₁₂
+    injection h₁₂ with h_γ₁₂_eq  -- γ₁₂ = Finmap.union γ₁ γ₂
+
+    -- From h_final: if Finmap.Disjoint γ₁₂ γ₃ then some (Finmap.union γ₁₂ γ₃) else none = some γ
+    split at h_final
+    · rename_i h_disj₁₂₃
+      injection h_final with h_γ_eq  -- γ = Finmap.union γ₁₂ γ₃
+
+      -- Now we need to show γ₂ and γ₃ are disjoint
+      -- Since γ₁₂ = γ₁ ∪ γ₂ and γ₁₂ is disjoint from γ₃,
+      -- both γ₁ and γ₂ must be disjoint from γ₃
+      have h_γ₂_γ₃_disj : Finmap.Disjoint γ₂ γ₃ := by
+        -- This follows from the fact that if (γ₁ ∪ γ₂) ⊥ γ₃, then γ₂ ⊥ γ₃
+        -- We use Finmap.disjoint_union_left: (x ∪ y) ⊥ z ↔ x ⊥ z ∧ y ⊥ z
+        rw [←h_γ₁₂_eq] at h_disj₁₂₃
+        -- h_disj₁₂₃ : Finmap.Disjoint (Finmap.union γ₁ γ₂) γ₃
+        -- Apply the lemma directly: if (γ₁ ∪ γ₂) ⊥ γ₃, then γ₁ ⊥ γ₃ ∧ γ₂ ⊥ γ₃
+        have h_both_disj := (Finmap.disjoint_union_left γ₁ γ₂ γ₃).mp h_disj₁₂₃
+        exact h_both_disj.2
+
+      -- Construct the union γ₂₃
+      use Finmap.union γ₂ γ₃
+      unfold ThreadQueues.union
+      simp [h_γ₂_γ₃_disj]
+
+    · -- h_final shows none = some γ, which is impossible
+      simp at h_final
+
+  · -- h₁₂ shows none = some γ₁₂, which is impossible
+    simp at h₁₂
 
 /-- Well-formedness extraction: permissions from satisfiable assertions are well-formed -/
 lemma assertion_perms_wf (P : Assertion) :
