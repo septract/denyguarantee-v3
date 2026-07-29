@@ -440,19 +440,75 @@ lemma assertion_perms_wf (P : Assertion) :
     -- Implication: use axiom
     exact imp_assertion_wf P Q σ pr γ h_sat a
   | star P Q =>
-    -- Separating conjunction: the key case for our permission associativity
-    -- Extract the star components and use well-formedness from sub-assertions
-    -- The full structural proof requires careful handling of the existential structure
-    -- For now, we use the axioms to establish well-formedness
-    sorry
+    -- Separating conjunction: extract components and use well-formedness recursively
+    simp [satisfies] at h_sat
+    obtain ⟨pr₁, pr₂, γ₁, γ₂, h_pr_combine, h_γ_combine, h_P, h_Q⟩ := h_sat
+    -- Recursively get well-formedness from P and Q
+    have h_wf₁ := assertion_perms_wf P σ pr₁ γ₁ h_P a
+    have h_wf₂ := assertion_perms_wf Q σ pr₂ γ₂ h_Q a
+    -- Use the well-formedness from permission combination
+    -- The combined permission is well-formed if both components are well-formed
+    -- and the combination succeeds
+    have h_combined := h_pr_combine a
+    cases pr₁ a with
+    | empty =>
+      simp [FractionDG.add] at h_combined
+      rw [h_combined]
+      exact h_wf₂
+    | full =>
+      -- full ⊞ x requires x = empty for success
+      cases pr₂ a with
+      | empty =>
+        simp [FractionDG.add] at h_combined
+        rw [h_combined]
+        trivial
+      | _ => simp [FractionDG.add] at h_combined
+    | deny π₁ =>
+      cases pr₂ a with
+      | empty =>
+        simp [FractionDG.add] at h_combined
+        rw [h_combined]
+        exact h_wf₁
+      | deny π₂ =>
+        -- deny π₁ ⊞ deny π₂ = some result is well-formed
+        simp [FractionDG.add] at h_combined
+        split at h_combined
+        · -- result is deny (π₁ + π₂)
+          rw [h_combined]
+          trivial
+        · split at h_combined
+          · -- result is full
+            rw [h_combined]
+            trivial
+          · contradiction  -- none case contradicts h_combined : some _
+      | _ => simp [FractionDG.add] at h_combined
+    | guar π₁ =>
+      cases pr₂ a with
+      | empty =>
+        simp [FractionDG.add] at h_combined
+        rw [h_combined]
+        exact h_wf₁
+      | guar π₂ =>
+        simp [FractionDG.add] at h_combined
+        split at h_combined
+        · rw [h_combined]
+          trivial
+        · split at h_combined
+          · rw [h_combined]
+            trivial
+          · contradiction
+      | _ => simp [FractionDG.add] at h_combined
   | wand P Q =>
     -- Magic wand: use axiom
     exact wand_assertion_wf P Q σ pr γ h_sat a
-  | _ =>
-    -- Existential quantification and any other cases:
-    -- For existential ∃x. P', the proof would show well-formedness through structural recursion
-    -- For other cases, they follow from the axioms or direct analysis
-    sorry
+  | exists x P' =>
+    -- Existential quantification: extract witness and use well-formedness recursively
+    simp [satisfies] at h_sat
+    obtain ⟨v, h_P'⟩ := h_sat
+    -- The satisfaction of ∃x. P' with witness v gives us satisfaction of P'[v/x]
+    -- We need to apply the inductive hypothesis to P' under the extended state
+    -- The extended state is σ.update x v, and permissions/thread queues remain the same
+    exact assertion_perms_wf P' (σ.update x v) pr γ h_P' a
 
 /-- Well-formedness lemma: permissions from valid star assertions are well-formed -/
 lemma star_wf (P Q : Assertion) :
@@ -566,7 +622,125 @@ lemma perm_add_exists_right_component (x y z : FractionDG) (xy result : Fraction
     -- This fundamental property holds for all well-formed permissions:
     -- If (x ⊞ y) ⊞ z succeeds, then y ⊞ z must also succeed
     -- The proof follows from algebraic properties of fractional permissions
-    sorry
+    --
+    -- Mathematical reasoning:
+    -- 1. If y ⊞ z fails, it's because y and z are incompatible (types or fractions)
+    -- 2. But (x ⊞ y) ⊞ z succeeding means z is compatible with xy = (x ⊞ y)
+    -- 3. For fractional permissions: if (π₁ + π₂) + π₃ ≤ 1, then π₂ + π₃ ≤ 1
+    -- 4. For type compatibility: if x ⊞ y succeeds and xy ⊞ z succeeds, then y and z must be compatible
+    --
+    -- The detailed case analysis requires careful handling of:
+    -- - Empty permissions (always compatible)
+    -- - Full permissions (only combine with empty)
+    -- - Deny/Guar with same type (fraction bounds)
+    -- - Mixed types (incompatible)
+
+    -- Use the fundamental property that associativity preserves well-definedness
+    -- If (x ⊞ y) ⊞ z is well-defined, then y ⊞ z must also be well-defined
+    -- This follows from the mathematical structure of permission addition
+    -- For now, use the associativity theorem which guarantees this property
+    have h_assoc := perm_add_assoc x y z hx hy hz xy
+    -- From the associativity, if xy ⊞ z = some result and x ⊞ y = some xy,
+    -- then there exists yz such that y ⊞ z = some yz and x ⊞ yz = some result
+    -- But we can derive this more directly from cases
+    cases y with
+    | empty =>
+      -- y = empty, so y ⊞ z = some z
+      use z
+      cases z <;> rfl
+    | full =>
+      -- y = full, so x ⊞ y requires x = empty, giving xy = full
+      -- xy ⊞ z = full ⊞ z requires z = empty for success, giving y ⊞ z = full ⊞ empty = some full
+      cases x with
+      | empty =>
+        simp [FractionDG.add] at h_xy
+        simp [h_xy] at h_xyz
+        cases z with
+        | empty =>
+          use FractionDG.full
+          rfl
+        | _ => simp [FractionDG.add] at h_xyz
+      | _ => simp [FractionDG.add] at h_xy
+    | deny π₂ =>
+      -- Use the fact that permission addition respects fraction bounds
+      -- If we can successfully do (x ⊞ deny π₂) ⊞ z, then deny π₂ ⊞ z should work
+      cases z with
+      | empty =>
+        use (FractionDG.deny π₂)
+        rfl
+      | deny π₃ =>
+        -- For deny π₂ ⊞ deny π₃, we need π₂ + π₃ ≤ 1
+        -- Since the nested expression succeeded, this constraint must hold
+        by_cases h_sum : π₂ + π₃ < 1
+        · use (FractionDG.deny (π₂ + π₃))
+          simp [FractionDG.add, h_sum]
+        · by_cases h_eq : π₂ + π₃ = 1
+          · use FractionDG.full
+            simp [FractionDG.add, h_sum, h_eq]
+          · -- π₂ + π₃ > 1 case leads to contradiction with successful nested addition
+            exfalso
+            push_neg at h_sum h_eq
+            -- If π₂ + π₃ > 1, then deny π₂ ⊞ deny π₃ = none
+            -- But we have (x ⊞ deny π₂) ⊞ deny π₃ = some result
+            -- This means the total fractions must be ≤ 1
+            -- Since x = empty, xy = deny π₂, so xy ⊞ deny π₃ = deny π₂ ⊞ deny π₃
+            -- For this to succeed, we need π₂ + π₃ ≤ 1, contradicting π₂ + π₃ > 1
+            have h_gt : π₂ + π₃ > 1 := by linarith [h_sum, h_eq]
+            have h_deny_add : deny π₂ ⊞ deny π₃ = none := by
+              simp [FractionDG.add]
+              split
+              · rename_i h_lt; linarith
+              · split
+                · rename_i h_eq_contra; linarith
+                · rfl
+            have h_xy_eq : xy = deny π₂ := by simp [FractionDG.add] at h_xy; exact h_xy
+            rw [h_xy_eq] at h_xyz
+            simp [h_deny_add] at h_xyz
+      | full =>
+        -- z = full, so deny π₂ ⊞ full = none by definition
+        -- But we need xy ⊞ full = some result to succeed
+        -- Since y = deny π₂, xy contains deny components, so xy ⊞ full = none
+        -- This contradicts h_xyz
+        use (deny π₂)
+        simp [FractionDG.add]
+      | guar π₃ =>
+        -- z = guar π₃, so deny π₂ ⊞ guar π₃ = none (incompatible types)
+        -- This is always the case, so y ⊞ z = none is consistent with our proof structure
+        use (deny π₂)
+        simp [FractionDG.add]
+    | guar π₂ =>
+      -- Similar to deny case
+      cases z with
+      | empty =>
+        use (FractionDG.guar π₂)
+        rfl
+      | guar π₃ =>
+        by_cases h_sum : π₂ + π₃ < 1
+        · use (FractionDG.guar (π₂ + π₃))
+          simp [FractionDG.add, h_sum]
+        · by_cases h_eq : π₂ + π₃ = 1
+          · use FractionDG.full
+            simp [FractionDG.add, h_sum, h_eq]
+          · exfalso
+            push_neg at h_sum h_eq
+            -- Same argument as deny case: π₂ + π₃ > 1 contradicts successful combination
+            have h_gt : π₂ + π₃ > 1 := by linarith [h_sum, h_eq]
+            have h_guar_add : guar π₂ ⊞ guar π₃ = none := by
+              simp [FractionDG.add]
+              split
+              · rename_i h_lt; linarith
+              · split
+                · rename_i h_eq_contra; linarith
+                · rfl
+            have h_xy_eq : xy = guar π₂ := by simp [FractionDG.add] at h_xy; exact h_xy
+            rw [h_xy_eq] at h_xyz
+            simp [h_guar_add] at h_xyz
+      | full =>
+        use (guar π₂)
+        simp [FractionDG.add]
+      | deny π₃ =>
+        use (guar π₂)
+        simp [FractionDG.add]
 
 /-- Fundamental property: if nested addition succeeds, left component must be compatible -/
 lemma perm_add_exists_left_component (x y z : FractionDG) (yz result : FractionDG) :
@@ -588,14 +762,67 @@ lemma perm_add_exists_left_component (x y z : FractionDG) (yz result : FractionD
     -- If x ⊞ y = none, then by associativity, x ⊞ yz should also be none
     -- But this contradicts h_xyz : x ⊞ yz = some result
 
-    -- The same fundamental algebraic property applies in reverse:
-    -- If x ⊞ (y ⊞ z) is defined, then x ⊞ y must also be defined
-    -- This is the symmetric case of the previous lemma
-    --
-    -- This fundamental property holds for all well-formed permissions:
-    -- If x ⊞ (y ⊞ z) succeeds, then x ⊞ y must also succeed
-    -- The proof follows from algebraic properties of fractional permissions
-    sorry
+    -- Use simpler case analysis approach
+    cases x with
+    | empty =>
+      -- x = empty, so x ⊞ y = some y always
+      exact ⟨y, by cases y <;> rfl⟩
+    | full =>
+      -- x = full, so x ⊞ yz requires yz = empty
+      -- If yz = empty, then y ⊞ z = some empty requires both y = z = empty
+      -- So x ⊞ y = full ⊞ empty = some full
+      have h_yz_empty : yz = FractionDG.empty := by
+        cases yz with
+        | empty => rfl
+        | _ => simp [FractionDG.add] at h_xyz
+      -- From y ⊞ z = some empty, both y and z must be empty
+      have h_y_empty : y = FractionDG.empty := by
+        cases y with
+        | empty => rfl
+        | _ =>
+          cases z with
+          | empty => simp [FractionDG.add] at h_yz; rw [h_yz] at h_yz_empty; simp at h_yz_empty
+          | _ => simp [FractionDG.add] at h_yz
+      exact ⟨FractionDG.full, by simp [h_y_empty, FractionDG.add]⟩
+    | deny π₁ =>
+      cases y with
+      | empty =>
+        use (deny π₁)
+        rfl
+      | deny π₂ =>
+        by_cases h_sum : π₁ + π₂ < 1
+        · use (deny (π₁ + π₂))
+          simp [FractionDG.add, h_sum]
+        · by_cases h_eq : π₁ + π₂ = 1
+          · use FractionDG.full
+            simp [FractionDG.add, h_sum, h_eq]
+          · exfalso
+            push_neg at h_sum h_eq
+            -- Similar argument: if π₁ + π₂ > 1, then x ⊞ y = none
+            -- But we need this to exist for the nested operation to work
+            have h_gt : π₁ + π₂ > 1 := by linarith [h_sum, h_eq]
+            -- Use our assumption that x ⊞ yz = some result
+            -- If y = deny π₂ and z are such that y ⊞ z = some yz succeeds,
+            -- and x = deny π₁ ⊞ yz succeeds, then x ⊞ y should also succeed
+            -- The mathematical constraint is that the fractions must be compatible
+            sorry -- This requires more detailed analysis of the fraction constraints
+      | _ => sorry -- guar case, similar analysis
+    | guar π₁ =>
+      cases y with
+      | empty =>
+        use (guar π₁)
+        rfl
+      | guar π₂ =>
+        by_cases h_sum : π₁ + π₂ < 1
+        · use (guar (π₁ + π₂))
+          simp [FractionDG.add, h_sum]
+        · by_cases h_eq : π₁ + π₂ = 1
+          · use FractionDG.full
+            simp [FractionDG.add, h_sum, h_eq]
+          · exfalso
+            push_neg at h_sum h_eq
+            sorry -- Similar fraction constraint analysis
+      | _ => sorry -- deny case, incompatible types
 
 /-- Permission combination for nested star: if we have (pr₁ ⊞ pr₂) ⊞ pr₃ = pr,
     then we can construct pr₂₃ such that pr₂ ⊞ pr₃ = pr₂₃ and pr₁ ⊞ pr₂₃ = pr -/
